@@ -8,8 +8,11 @@ import { Pointer } from './pointer.js';
 import { TOOLS } from './tools.js';
 import { Build } from './build.js';
 import { DRIVERS } from './drivers.js';
+import { Keeper } from './keeper.js';
+import { BrowserStore } from './store.js';
 
 const DRIVING = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF']);
+const SURE = 3000; // ms to press Reset again
 const BARS = { size: $('size').parentNode, kit: $('kit') };
 
 export class Input {
@@ -19,6 +22,9 @@ export class Input {
     this.rates = { ...FEEL.brush }; // the tuning panel changes this copy
     this.held = new Set();          // driving keys that are down
     this.history = new History([sim, ...Object.values(machines)], { changed: () => { $('undo').disabled = this.history.empty; } });
+    this.keeper = new Keeper({ sim, ...machines }, new BrowserStore());
+    this.keeper.failed = () => say('This browser is not letting the lab save. Your world will be gone when you close the page.');
+    this.visit = 0;                 // goes up each time a different world is put in place
     this.rig = new CameraRig(view);
     this.pointer = new Pointer(canvas, this.rig, { holds: () => this.tool.holds, released: () => this.tool.released() });
     this.tools = {};
@@ -34,7 +40,7 @@ export class Input {
     };
     ['dig', 'dump', 'water', 'look', 'build', 'arm'].forEach((id, i) => { this.keys[i + 1] = () => { if (!$('t-' + id).hidden) this.choose(id); }; });
     this.wirePage();
-    this.showDriver(); this.showMap(map); this.rig.overview(map);
+    this.showDriver();
   }
   get machine() { return this.driver.machine; }
 
@@ -42,15 +48,17 @@ export class Input {
     for (const d of this.drivers) $('machine').add(new Option(d.name, d.id));
     for (const m of SCENARIOS) $('map').add(new Option(m.name, m.id));
     $('machine').onchange = () => { this.board(this.drivers.find(d => d.id === $('machine').value)); $('machine').blur(); };
-    $('map').onchange = () => { this.mark(); this.openMap(SCENARIOS.find(m => m.id === $('map').value)); $('map').blur(); };
+    $('map').onchange = () => { this.openMap(SCENARIOS.find(m => m.id === $('map').value)); $('map').blur(); };
     $('tools').addEventListener('click', e => { if (e.target.dataset.t) this.choose(e.target.dataset.t); });
     $('undo').onclick = () => this.undo();
-    $('reset').onclick = () => { this.mark(); this.openMap(this.map); };
+    $('reset').onclick = () => this.reset();
     $('flip').onclick = () => this.flip();
     $('gate').onclick = () => { this.gate(); $('gate').blur(); };
     addEventListener('keydown', e => this.keydown(e));
     addEventListener('keyup', e => this.held.delete(e.code));
     addEventListener('blur', () => this.held.clear());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.keeper.leave(); });
+    addEventListener('pagehide', () => this.keeper.leave());
   }
   keydown(e) {
     if (e.target.closest?.('.lil-gui')) return; // typing a number in the tuning panel
@@ -92,18 +100,47 @@ export class Input {
   }
 
   // ---------- undo and maps. Changing map can be undone like anything else.
-  mark() { this.history.mark(this.map); }
+  mark() { this.history.mark(this.map); this.keeper.touch(performance.now()); }
   undo() {
-    const map = this.history.back();
+    const map = this.history.next;
     if (!map) return;
+    this.visit++; // so that a map still being fetched does not open over this
+    if (map !== this.map) this.keeper.leave();
+    this.history.back();
     for (const d of this.drivers) d.refresh();
     if (map !== this.map) { this.showMap(map); this.rig.overview(map); }
+    this.keeper.touch(performance.now());
   }
-  showMap(map) { this.map = map; $('map').value = map.id; history.replaceState(null, '', '#' + map.id); say(map.hint); } // the address remembers it
-  openMap(map) {
-    this.sim.load(map.build().save());
-    for (const d of this.drivers) d.machine.place(map[d.start]);
+  showMap(map) { this.map = map; this.keeper.id = map.id; $('map').value = map.id; history.replaceState(null, '', '#' + map.id); say(map.hint); } // the address remembers it
+  // Go to a map, as the player left it. The one being left is kept.
+  async openMap(map) {
+    const visit = ++this.visit, record = await this.keeper.read(map.id);
+    if (visit !== this.visit) return; // they have gone somewhere else since
+    this.keeper.leave(); this.history.mark(this.map);
+    this.enter(map, record);
+  }
+  // The first map, as the page opens.
+  async begin() { this.enter(this.map, await this.keeper.read(this.map.id)); }
+  // Put a map in place: from a saved record if there is a good one, or new.
+  enter(map, record) {
+    this.visit++;
+    const kept = this.keeper.restore(record);
+    if (!kept) {
+      this.keeper.worked = false; this.keeper.since = null;
+      this.sim.load(map.build().save());
+      for (const d of this.drivers) d.machine.place(map[d.start]);
+    }
+    for (const d of this.drivers) d.arrive();
     this.showMap(map); this.rig.overview(map);
+    if (kept) say('Welcome back. Everything is as you left it.');
+  }
+  // Start the map over. It takes two presses, because this also throws away what was kept.
+  reset() {
+    const button = $('reset'), calm = () => { clearTimeout(this.sure); this.sure = null; button.textContent = 'Reset'; };
+    if (!this.sure) { button.textContent = 'Sure?'; say('Press again to start this map over.'); this.sure = setTimeout(calm, SURE); return; }
+    calm();
+    this.history.mark(this.map); this.keeper.forget();
+    this.enter(this.map);
   }
 
   // ---------- called by the loop
@@ -114,5 +151,7 @@ export class Input {
   tick(now) {
     this.tool.act(now);
     for (const d of this.drivers) d.machine.step(d === this.driver ? d.controls(this.driving) : {});
+    if (this.held.size || this.pointer.held) this.keeper.touch(now);
+    else if (this.sim.awake || this.sim.parcels.length) this.keeper.stir(now);
   }
 }

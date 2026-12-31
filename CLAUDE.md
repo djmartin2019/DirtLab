@@ -32,11 +32,11 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `input.js`: `Input`, the player's current tool, machine and map. Sends keys and buttons to them.
   - `tools.js` and `build.js`: a class for each tool in the bar.
   - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
-  - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `hud.js` (the ledger and messages), `panel.js` (tuning sliders).
+  - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders).
   - Drawing: `view.js`, `shaders.js`, `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `structures.js`, `gems.js`.
   - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -79,6 +79,7 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 - The blade cuts clay as easily as dirt. The dozer drives through diamonds, and nothing can pick them up yet.
 - The excavator's arm passes through machines and structures. Digging and carrying put no force on it, so it never tips from a load.
 - Machines are round when they bump into each other. The blade is not included.
+- Saves are one per map, in this browser only. If a map is open in two tabs, the last to save wins. Changing what `save()` returns breaks old saves: raise `FORMAT` in `src/keeper.js`, which drops them. A saved map does not pick up later changes to its `build()`.
 - Water does not erode soil or weaken it.
 - The slump pass covers the whole grid whenever anything is moving. Chunks and sleeping regions come later.
 

@@ -13,6 +13,7 @@ class Driver {
   // What the machine should do this tick. keys: { drive, turn, lift }, each -1, 0 or 1.
   controls({ drive, turn }) { return { drive, turn }; }
   refresh() {}   // the machine may have changed, by an undo
+  arrive() { this.refresh(); } // a different world has been put in place
   watch() {}     // a few times a second, whether or not the player is in it
 }
 
@@ -55,6 +56,7 @@ class ExcavatorDriver extends Driver {
     if (this.input.sim.scoop.load <= 0) return say('The bucket is empty. Point where to dig and hold.');
     this.input.mark(); this.machine.empty();
   }
+  arrive() { this.wasFull = this.machine.full; } // nothing new, so nothing to say
   watch() {
     const { load } = this.input.sim.scoop, { full } = this.machine;
     if (full && !this.wasFull) say('Full. Point where you want it and press Space, or Empty bucket.');

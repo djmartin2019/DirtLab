@@ -95,4 +95,4 @@ Want to change how it feels? Digging speed, blade sizes, engine power and camera
 
 ## Where it's going
 
-Dirt Lab is an early experiment, built in small steps that can each be played. The long-term goal is a construction sim with more machines and bigger places to use them. For now, your world isn't saved when you refresh the page.
+Dirt Lab is an early experiment, built in small steps that can each be played. The long-term goal is a construction sim with more machines and bigger places to use them. Your world is saved in your browser as you play, one for each map, so you can close the page and come back to it. Pressing Reset twice starts a map over.

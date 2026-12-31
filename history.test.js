@@ -7,7 +7,7 @@ const thing = () => ({ n: 0, save() { return this.n; }, load(n) { this.n = n; } 
 test('undo: goes back a step at a time, for every part, and hands back the note', () => {
   const a = thing(), b = thing(), h = new History([a, b]);
   h.mark('first'); a.n = 1; b.n = 10; h.mark('second'); a.n = 2;
-  assert.strictEqual(h.back(), 'second'); assert.deepStrictEqual([a.n, b.n], [1, 10]);
+  assert.strictEqual(h.next, 'second'); assert.strictEqual(h.back(), 'second'); assert.deepStrictEqual([a.n, b.n], [1, 10]);
   assert.strictEqual(h.back(), 'first'); assert.deepStrictEqual([a.n, b.n], [0, 0]);
   assert.ok(h.empty); assert.strictEqual(h.back(), undefined); assert.strictEqual(a.n, 0);
 });

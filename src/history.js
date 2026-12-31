@@ -2,6 +2,7 @@
 export class History {
   constructor(parts, { limit = 8, changed = () => {} } = {}) { Object.assign(this, { parts, limit, changed, steps: [] }); }
   get empty() { return !this.steps.length; }
+  get next() { return this.steps.at(-1)?.note; } // what back() would return
   // Remember how everything is now. note: anything to hand back when it is undone.
   mark(note) {
     this.steps.push({ note, saved: this.parts.map(p => p.save()) });

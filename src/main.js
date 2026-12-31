@@ -15,12 +15,13 @@ const canvas = $('view');
 if (document.createElement('canvas').getContext('webgl2')) loadPhysics().then(start).catch(e => { say('The lab could not start. See the console.'); throw e; });
 else say('This needs WebGL 2, which this browser has turned off.');
 
-function start() {
+async function start() {
   const map = SCENARIOS.find(m => '#' + m.id === location.hash) || SCENARIOS[0], sim = map.build();
   const dozer = new Dozer(sim, map.start), excavator = new Excavator(sim, map.digger), machines = { dozer, excavator };
   for (const m of Object.values(machines)) m.others = Object.values(machines).filter(o => o !== m);
   const view = createView(canvas, sim, machines), input = new Input(canvas, sim, machines, view, map), hud = new Hud(sim, input);
   createPanel(document.querySelector('main'), sim, input);
+  await input.begin();
 
   let then = performance.now(), debt = 0, frame = 0;
   function loop(now) {
@@ -30,9 +31,9 @@ function start() {
     while (debt >= DT) { input.tick(now); sim.step(); debt -= DT; }
     const { tool } = input;
     view.draw(tool.cursor, tool.radius, tool.planned());
-    if (frame++ % 6 === 0) hud.update();
+    if (frame++ % 6 === 0) { hud.update(); input.keeper.tick(now); }
     requestAnimationFrame(loop);
   }
-  window.lab = { sim, dozer, excavator, cam: view.cam }; // for poking at from the console
+  window.lab = { sim, dozer, excavator, cam: view.cam, keeper: input.keeper }; // for poking at from the console
   requestAnimationFrame(loop);
 }

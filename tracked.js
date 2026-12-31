@@ -183,7 +183,9 @@ export class TrackedMachine {
 
   save() { return { world: this.world.takeSnapshot(), heading: this.heading, creep: this.creep, solids: this.solids, builtFor: this.builtFor, onDeck: this.onDeck }; }
   load(c) {
-    this.world.free(); this.world = RAPIER.World.restoreSnapshot(c.world); this.world.timestep = DT;
+    const world = RAPIER.World.restoreSnapshot(c.world);
+    if (!world) throw new Error('bad snapshot');
+    this.world.free(); this.world = world; world.timestep = DT;
     this.heading = c.heading; this.creep = c.creep;
     this.solids = c.solids; this.builtFor = c.builtFor; this.onDeck = c.onDeck; // the snapshot holds their colliders
   }
