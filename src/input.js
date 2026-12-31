@@ -1,12 +1,11 @@
 // Mouse, touch and keyboard. Turns them into dig, dump and pour calls and camera moves.
-import { yard } from '../sim.js';
+import { SCENARIOS } from '../scenarios.js';
 import { FEEL } from '../feel.js';
 
 const $ = id => document.getElementById(id);
 const KEYS = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF']);
-export const START_HINT = 'Dig through the bank between the pond and the ditch.';
 
-export function createInput(canvas, sim, dozer, view, say) {
+export function createInput(canvas, sim, dozer, view, say, firstMap) {
   const { cam, pick } = view, feel = FEEL.camera;
   const rates = { ...FEEL.brush }; // the tuning panel changes this copy
   let tool = 'dig', using = null, last = null, hover = null, cursor = null;
@@ -23,6 +22,7 @@ export function createInput(canvas, sim, dozer, view, say) {
   $('tools').addEventListener('click', e => { if (e.target.dataset.t) setTool(e.target.dataset.t); });
   addEventListener('keydown', e => {
     if (e.target.closest?.('.lil-gui')) return; // typing a number in the tuning panel
+    if (e.target.tagName === 'SELECT' && e.key.length === 1) { e.preventDefault(); e.target.blur(); } // letters drive; they must not pick from a list
     if (KEYS.has(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (e.code === 'KeyF' && !e.repeat && !sim.blade.down) pushUndo(); // each push can be undone
       if (/Key[WASD]/.test(e.code) && !following) { following = true; settling = true; }
@@ -35,7 +35,8 @@ export function createInput(canvas, sim, dozer, view, say) {
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); }
   });
 
-  const save = () => ({ sim: sim.save(), dozer: dozer.save() });
+  let map = firstMap;
+  const save = () => ({ sim: sim.save(), dozer: dozer.save(), map });
   // ---------- driving
   const held = new Set();
   let following = false, settling = false;
@@ -52,9 +53,15 @@ export function createInput(canvas, sim, dozer, view, say) {
   }
 
   const pushUndo = () => { undo.push(save()); if (undo.length > 8) undo.shift(); $('undo').disabled = false; };
-  $('undo').onclick = () => { if (undo.length) { const u = undo.pop(); sim.load(u.sim); dozer.load(u.dozer); } $('undo').disabled = !undo.length; };
+  $('undo').onclick = () => { if (undo.length) { const u = undo.pop(); sim.load(u.sim); dozer.load(u.dozer); if (u.map !== map) { showMap(u.map); overview(); } } $('undo').disabled = !undo.length; };
+  // ---------- maps. Changing map can be undone like anything else.
+  for (const m of SCENARIOS) $('map').add(new Option(m.name, m.id));
+  function showMap(m) { map = m; $('map').value = m.id; history.replaceState(null, '', '#' + m.id); say(m.hint); } // the address remembers it
+  function openMap(m) { sim.load(m.build().save()); dozer.place(m.start); overview(); showMap(m); }
+  $('map').onchange = () => { pushUndo(); openMap(SCENARIOS.find(m => m.id === $('map').value)); $('map').blur(); };
+  showMap(map);
   $('flip').onclick = () => { pushUndo(); dozer.flip(); };
-  $('reset').onclick = () => { pushUndo(); sim.load(yard().save()); dozer.place(FEEL.dozer.start); overview(); say(START_HINT); };
+  $('reset').onclick = () => { pushUndo(); openMap(map); };
 
   const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
   const turn = (dx, dy) => { settling = false; cam.yaw -= dx * feel.yawPerPixel; cam.pitch = clamp(cam.pitch + dy * feel.pitchPerPixel, feel.pitch); };
@@ -103,5 +110,5 @@ export function createInput(canvas, sim, dozer, view, say) {
     last = cursor;
   }
 
-  return { act, driving, steerCamera, rates, radius, get cursor() { return cursor; } };
+  return { act, driving, get map() { return map; }, steerCamera, rates, radius, get cursor() { return cursor; } };
 }

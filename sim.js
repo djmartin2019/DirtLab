@@ -28,6 +28,7 @@ export class Sim {
     this.tread = new Uint8Array(N * N); // track marks, 0 to 255. Above 64 the soil also holds a steeper slope
     this.bucket = 0;
     this.parcels = [];    // soil in the air: {x,y,z,vx,vz,vy,vol}
+    this.springs = [];    // places water keeps coming from: {x, z, r, rate: m3/s, left: m3}
     this.awake = true;
     this.ticks = 0;
     this.seed = 1;
@@ -233,6 +234,14 @@ export class Sim {
     let added = 0;
     this.brush(x, z, r, (k, w) => { this.water[k] += depth * w; added += depth * w * AREA; });
     this.waterStart += added; // new water enters the books
+    return added;
+  }
+  runSprings() {
+    for (const p of this.springs) if (p.left > 0) {
+      const v = Math.min(p.left, p.rate * DT);
+      p.left = Math.max(0, p.left - this.pour(p.x, p.z, p.r, v / (Math.PI * p.r * p.r / 2))); // the brush averages half its depth
+      if (p.left < 1e-3) p.left = 0;
+    }
   }
   heightAt(x, z) {
     const i = Math.min(N - 1, Math.max(0, Math.round(x / C))), j = Math.min(N - 1, Math.max(0, Math.round(z / C)));
@@ -340,6 +349,7 @@ export class Sim {
     if (this.blade.down && this.blade.load > 0) this.spill();
     if (this.parcels.length) this.fall();
     if (this.awake) this.awake = this.slump(this.ticks & 1) > 1e-5;
+    if (this.springs.length) this.runSprings();
     this.flow();
   }
 
@@ -348,14 +358,14 @@ export class Sim {
     const c = {}; for (const k of SAVED_LAYERS) c[k] = this[k].slice();
     for (const k of SAVED_VALUES) c[k] = this[k];
     c.parcels = this.parcels.map(p => ({ ...p }));
-    c.blade = { ...this.blade };
+    c.blade = { ...this.blade }; c.springs = this.springs.map(p => ({ ...p }));
     return c;
   }
   load(c) {
     for (const k of SAVED_LAYERS) this[k].set(c[k]);
     for (const k of SAVED_VALUES) this[k] = c[k];
     this.parcels = c.parcels.map(p => ({ ...p }));
-    this.blade = { ...c.blade };
+    this.blade = { ...c.blade }; this.springs = c.springs.map(p => ({ ...p }));
   }
 }
 

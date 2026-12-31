@@ -8,7 +8,7 @@ Soil is conserved. Nothing creates or deletes it.
 
     ground + bucket + air + blade = starting total, within 1e-6 m3, on every tick
 
-Anything new that holds soil (a truck bed, a hopper) becomes a term in that sum, in `soil()`, in the same change that adds it. Water follows the same rule. Only `pour()` adds water, and it updates the expected total. One exception: `flow()` clamps cells that rounding leaves below zero (about 1e-18) and books the difference.
+Anything new that holds soil (a truck bed, a hopper) becomes a term in that sum, in `soil()`, in the same change that adds it. Water follows the same rule. Only `pour()` adds water (springs call it), and it updates the expected total. One exception: `flow()` clamps cells that rounding leaves below zero (about 1e-18) and books the difference.
 
 Never fix a failing reconciliation by loosening the tolerance or by adjusting the starting total. Find where the volume went.
 
@@ -16,10 +16,11 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 
 - `sim.js`: all soil and water physics. No DOM, no rendering, no wall-clock time, no `Math.random` (use `sim.rand()`). Anything a later tick depends on must be in `save()`.
 - `vehicle.js`: the dozer, a Rapier rigid body. Same rules as `sim.js`, with its own `save()` and `load()`. Soil stays in `sim.js`, including soil on the blade.
+- `scenarios.js`: the maps. Each entry has a name, a hint, a dozer start and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
 - `feel.js`: every feel value and slider range. Plain data.
 - `src/`: rendering (`view.js`, `shaders.js`, and `machine.js` for the dozer model), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `pour`, `setTune`, `save` and `load`. It never writes to the arrays.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `vehicle.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `vehicle.test.js`, `scenarios.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -60,4 +61,4 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 
 ## Not building yet
 
-Multiplayer, an economy, menus, saves to a server, tunnels, GPU simulation, realistic art.
+Multiplayer, an economy, menus beyond the map picker, saves to a server, tunnels, GPU simulation, realistic art.

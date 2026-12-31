@@ -1,6 +1,6 @@
 // Starts the lab and runs the loop: input, fixed ticks, drawing, and the soil ledger.
-import { yard, N, C, DT, PIT } from '../sim.js';
-import { FEEL } from '../feel.js';
+import { N, C, DT, PIT } from '../sim.js';
+import { SCENARIOS } from '../scenarios.js';
 import { loadPhysics, Dozer } from '../vehicle.js';
 import { createView } from './view.js';
 import { createInput } from './input.js';
@@ -14,8 +14,9 @@ if (document.createElement('canvas').getContext('webgl2')) loadPhysics().then(st
 else say('This needs WebGL 2, which this browser has turned off.');
 
 function start() {
-  const sim = yard(), dozer = new Dozer(sim, FEEL.dozer.start);
-  const view = createView(canvas, sim, dozer), input = createInput(canvas, sim, dozer, view, say);
+  const map = SCENARIOS.find(m => '#' + m.id === location.hash) || SCENARIOS[0];
+  const sim = map.build(), dozer = new Dozer(sim, map.start);
+  const view = createView(canvas, sim, dozer), input = createInput(canvas, sim, dozer, view, say, map);
   createPanel(document.querySelector('main'), sim, dozer, input.rates);
 
   let then = performance.now(), debt = 0, frame = 0, flooded = false, tipped = false;
@@ -26,7 +27,7 @@ function start() {
     $('blade').textContent = s.blade.toFixed(1) + ' m³';
     $('soil').textContent = Math.round(s.ground).toLocaleString('en-US') + ' m³';
     $('drift').textContent = Math.abs(sim.soilDrift()).toFixed(3);
-    if (!flooded && sim.water[Math.round(PIT.z / C) * N + Math.round(PIT.x / C)] > 0.15) {
+    if (!flooded && input.map.id === 'yard' && sim.water[Math.round(PIT.z / C) * N + Math.round(PIT.x / C)] > 0.15) {
       flooded = true; say('The pit is filling. Now dump soil in the ditch to dam it.');
     }
   }
