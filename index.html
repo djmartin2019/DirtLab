@@ -25,7 +25,9 @@ h1{margin:0;font:700 34px/1.05 "Barlow Condensed",sans-serif}
 #panel>div{display:flex;gap:8px;align-items:center;width:100%;max-width:760px;margin:auto}
 #ledger{justify-content:space-between;margin:0;font-size:15px}
 #ledger span{display:block;line-height:1.15}
+#ledger span[hidden]{display:none}
 #ledger b{display:block;font:700 23px/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+@media (max-width:480px){#ledger{font-size:11px;gap:4px}#ledger b{font-size:14px;white-space:nowrap}}
 button{font:600 17px/1 Barlow,sans-serif;min-height:46px;border:2px solid #17150f;border-radius:6px;background:transparent;color:inherit;padding:0 10px;cursor:pointer}
 #tools button{flex:1}
 button[aria-pressed=true]{background:#17150f;color:#ffc414}
@@ -49,6 +51,7 @@ main .lil-gui input{height:var(--widget-height)}
     <span><b id="bucket">0.0 m³</b>in bucket</span>
     <span><b id="air">0.0 m³</b>in the air</span>
     <span><b id="blade">0.0 m³</b>on blade</span>
+    <span><b id="machines">0.0 m³</b>on belts</span>
     <span><b id="soil">0 m³</b>in ground</span>
     <span><b id="drift">0.000</b>m³ lost</span>
   </div>

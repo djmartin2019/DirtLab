@@ -3,7 +3,7 @@
 // To add a map, add an entry here: the picker and the tests find it on their own.
 import { Sim, yard, N, C } from './sim.js';
 import { FEEL } from './feel.js';
-import { deck, post } from './structures.js';
+import { deck, post, belt, onGrate } from './structures.js';
 
 const clamp01 = t => Math.min(1, Math.max(0, t));
 const ease = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
@@ -32,7 +32,7 @@ function build(shape, springs = [], structures = []) {
     s.water[k] = Math.max(0, level - h - loose);
     s.turf[k] = bare || loose > 0 ? 0 : 1;
   }
-  s.structures = structures;
+  s.install(structures);
   s.springs = springs.map(p => ({ ...p }));
   return s.open();
 }
@@ -93,21 +93,30 @@ function flood() {
   }, [{ x: 32, z: 6, r: 4, rate: 3, left: 1150 }]);
 }
 
-// The start of a dirt works: a pit, a road, and a terrace. A ramp and bridge cross the road to the terrace,
-// and an earth ramp on the left comes back down, so you can drive a loop over and under.
+// A dirt works: a pit, a road, and a terrace. A ramp and bridge cross the road to the terrace, and an earth ramp
+// on the left comes back down. Soil pushed onto the grate rides a conveyor over the road and lands on the terrace,
+// from where it can be pushed over the edge and back round.
 function works() {
-  const LOW = 4, HIGH = 7.6, X = 46, WIDE = 4.6, back = [[8, 32, LOW], [8, 13, HIGH]];
+  const LOW = 4, HIGH = 7.6, X = 46, WIDE = 4.6, back = [[8, 32, LOW], [8, 13, HIGH]], pit = [16, 48], grate = { x: 30, z: 50, l: 3, w: 4 };
   const shape = (x, z) => {
-    const road = Math.abs(z - 32.5) < 2.5, ground = LOW + rolling(x, z) * ease((z - 36) / 5) * ease((Math.abs(x - X) - 4) / 4);
-    let h = mix(ground, HIGH, ease((22.5 - z) / 3));
+    const road = Math.abs(z - 32.5) < 2.5, inPit = Math.hypot(x - pit[0], z - pit[1]);
+    const yard = along([[30, 50], [40, 50]], x, z).off; // level ground, from the grate to where the dozer starts
+    let h = mix(LOW + rolling(x, z) * ease((z - 36) / 5) * ease((Math.abs(x - X) - 4) / 4) * ease((yard - 4) / 4), HIGH, ease((22.5 - z) / 3));
     const r = along(back, x, z), on = road ? 0 : ease((5 - r.off) / 2.5) * ease((31 - z) / 1.5);
     h = mix(h, r.h, on);
-    h -= 2.8 * ease((10 - Math.hypot(x - 20, z - 48)) / 5);
-    if (road) h = LOW;
-    return { h, rock: road ? LOW : 0.5, loose: cone(x, z, 28, 9, 2) + cone(x, z, 33, 52, 1.6), bare: road || on > 0.6 || Math.hypot(x - 20, z - 48) < 7 };
+    h -= 2.8 * ease((10 - inPit) / 5);
+    const steel = onGrate(grate, x, z);
+    if (road || steel) h = LOW;
+    return { h, rock: road || steel ? LOW : 0.5, loose: cone(x, z, 28, 9, 2) + cone(x, z, 35, 50, 1.6), bare: road || steel || on > 0.6 || inPit < 7 };
   };
-  const posts = [39.5, 36.5, 28.5, 24].flatMap(z => [-1, 1].map(side => post(X + side * (WIDE / 2 - 0.2), z, LOW - 1, HIGH - 0.3)));
-  return build(shape, [], [deck([X, LOW, 56], [X, HIGH, 40], WIDE, true), deck([X, HIGH, 40], [X, HIGH, 18.5], WIDE), ...posts]);
+  const pair = (x, z, side, top) => [-1, 1].map(s => post(x + s * side, z, LOW - 1, top));
+  const legs = [39.5, 36.5, 28.5, 24].flatMap(z => pair(X, z, WIDE / 2 - 0.2, HIGH - 0.3));
+  const line = belt(grate, [[30, LOW + 0.1, 48.2], [30, 7.7, 36], [30, 12.2, 17]]);
+  const frames = [[42, 0.4], [36.5, 2.6], [28.5, 2.6], [19, 2.6]].flatMap(([z, side]) => {
+    const y = line.path[1][1] + (z > 36 ? (36 - z) * 3.6 / 12.2 : (36 - z) * 4.5 / 19); // height of the belt there
+    return [...pair(30, z, side, y - 0.3), post(30, z, y - 0.55, y - 0.3, 0.25, side * 2 + 0.35)]; // legs and a crossbeam
+  });
+  return build(shape, [], [deck([X, LOW, 56], [X, HIGH, 40], WIDE, true), deck([X, HIGH, 40], [X, HIGH, 18.5], WIDE), ...legs, line, ...frames]);
 }
 
 const NEAR = Math.PI / 2; // heading toward the viewer. -NEAR faces away
@@ -117,5 +126,5 @@ export const SCENARIOS = [
   { id: 'ravine', name: 'Ravine', hint: 'Ford the stream, fill the narrow neck to cross it, or block it and see where the water goes.', start: { x: 16, z: 34, heading: 0 }, build: ravine },
   { id: 'landslide', name: 'Landslide', hint: 'The road is under there. Dig at the bottom and more comes down, or take the ramp and work from the top.', start: { x: 32, z: 50, heading: -NEAR }, build: landslide },
   { id: 'flood', name: 'Rising lake', hint: 'The lake is rising and the old bank has a gap. Fill it, or let it come.', start: { x: 34, z: 52, heading: -NEAR }, build: flood },
-  { id: 'works', name: 'Dirt works', hint: 'Drive up the ramp, over the bridge, round the terrace and back along the road underneath.', start: { x: 40, z: 59, heading: 0 }, build: works },
+  { id: 'works', name: 'Dirt works', hint: 'Push the pile onto the grate and the conveyor carries it up to the terrace. Drive over the bridge to find it.', start: { x: 40.5, z: 50, heading: Math.PI }, build: works },
 ];

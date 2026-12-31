@@ -29,6 +29,8 @@ export const FEEL = {
     letGo: 0.05,       // metres of reversing before the load is left behind
     swingRate: 1,      // radians per second, for the angled blade
   },
+  // Conveyors. speed: m/s. rate: most soil it lifts, m3/s. hopper: m3 it holds under the grate before soil backs up.
+  belt: { speed: 2, rate: 0.4, hopper: 5 },
   // Dozer. Metres, kilograms, newtons, seconds.
   dozer: {
     start: { x: 16, z: 46, heading: 0 },

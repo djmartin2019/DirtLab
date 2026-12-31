@@ -4,7 +4,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { N, C, DT } from './sim.js';
 import { FEEL } from './feel.js';
-import { deckUnder, deckCorners } from './structures.js';
+import { deckUnder, deckCorners, strips } from './structures.js';
 
 export const loadPhysics = () => RAPIER.init();
 
@@ -52,9 +52,10 @@ export class Dozer {
     if (this.builtFor === this.sim.structures) return;
     for (const h of this.solids) this.world.removeCollider(this.world.getCollider(h), false);
     this.builtFor = this.sim.structures;
-    this.solids = this.builtFor.map(p => this.world.createCollider((p.kind === 'post'
-      ? RAPIER.ColliderDesc.cuboid(p.size / 2, (p.top - p.bottom) / 2, p.size / 2).setTranslation(p.x, (p.top + p.bottom) / 2, p.z)
-      : RAPIER.ColliderDesc.convexHull(new Float32Array(deckCorners(p).flat()))).setFriction(0)).handle);
+    this.solids = this.builtFor.flatMap(p => p.kind === 'post'
+      ? [RAPIER.ColliderDesc.cuboid(p.long / 2, (p.top - p.bottom) / 2, p.size / 2).setTranslation(p.x, (p.top + p.bottom) / 2, p.z)]
+      : strips(p).map(d => RAPIER.ColliderDesc.convexHull(new Float32Array(deckCorners(d).flat()))))
+      .map(shape => this.world.createCollider(shape.setFriction(0)).handle);
   }
   // Height the ground, or a deck in reach of height y, offers at a point.
   footing(x, z, y) { return Math.max(this.sim.surfaceAt(x, z), deckUnder(this.sim.structures, x, z, y)?.top ?? -Infinity); }

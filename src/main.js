@@ -25,6 +25,7 @@ function start() {
     $('bucket').textContent = s.bucket.toFixed(1) + ' m³';
     $('air').textContent = s.air.toFixed(1) + ' m³';
     $('blade').textContent = s.blade.toFixed(1) + ' m³';
+    $('machines').textContent = s.machines.toFixed(1) + ' m³'; $('machines').parentNode.hidden = !sim.machines.length;
     $('soil').textContent = Math.round(s.ground).toLocaleString('en-US') + ' m³';
     $('drift').textContent = Math.abs(sim.soilDrift()).toFixed(3);
     if (!flooded && input.map.id === 'yard' && sim.water[Math.round(PIT.z / C) * N + Math.round(PIT.x / C)] > 0.15) {
