@@ -105,6 +105,9 @@ export class Dozer {
       let s = ((foot.rubs ? 0 : dot(want, side)) - dot(v, side)) * t.sideGrip * load;
       const grip = t.friction * press, asked = Math.hypot(f, s);
       if (asked > grip) { f *= grip / asked; s *= grip / asked; }
+      // Packing goes by distance rolled, so a slow pass and a fast one do the same.
+      const rolled = Math.hypot(dot(v, along), dot(v, side)) * DT;
+      if (!foot.rubs && rolled > 1e-5) this.sim.tamp(p.x, p.z, this.heading, t.length * 0.92 / (POINTS - 1), t.trackWidth, t.packing * rolled * load * this.feet.length, t.squeeze, Math.ceil(rolled * 200));
       b.addForceAtPoint({
         x: n.x * press + along.x * f + side.x * s, y: n.y * press + along.y * f + side.y * s, z: n.z * press + along.z * f + side.z * s,
       }, p, true);

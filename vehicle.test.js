@@ -106,6 +106,61 @@ test('dozer: flip drops the load and keeps the books', () => {
   d.flip(); each('flip'); assert.strictEqual(s.blade.load, 0); assert.ok(!s.blade.down);
 });
 
+// Average of a layer in a strip of columns alongside x from 20 to 26.
+const strip = (s, layer, z0, z1) => {
+  let v = 0, n = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (i * C >= 20 && i * C <= 26 && j * C >= z0 && j * C <= z1) { v += s[layer][j * N + i]; n++; }
+  return v / n;
+};
+const fluffy = depth => { const s = flat(); s.loose.fill(depth); s.turf.fill(0); return s.open(); };
+
+test('dozer: tracks pack loose soil and leave ruts', () => {
+  const s = fluffy(0.3), d = start(s, 12, 32.125); run(s, d, 8, { drive: 1 }, balanced(s));
+  const z = 32.125 + FEEL.dozer.gauge / 2; // the right track's centre line
+  assert.ok(strip(s, 'loose', z - 0.2, z + 0.2) < 0.05, `loose under the track ${strip(s, 'loose', z - 0.2, z + 0.2)}`);
+  assert.ok(strip(s, 'packed', z - 0.2, z + 0.2) > 3.2);
+  const rut = 4.3 - strip(s, 'ground', z - 0.2, z + 0.2); assert.ok(rut > 0.02 && rut < 0.12, `rut ${rut}`);
+  assert.ok(strip(s, 'ground', z + 0.3, z + 0.7) > 4.3, 'squeezed soil should stand beside the rut');
+  assert.ok(Math.abs(strip(s, 'loose', 40, 42) - 0.3) < 1e-9, 'soil off to the side is untouched');
+});
+
+test('dozer: deep loose soil takes several passes, and speed does not matter', () => {
+  const packed = (speed, passes) => {
+    const s = fluffy(1.5), d = start(s, 12, 32.125); d.tune.speed = speed;
+    for (let p = 0; p < passes; p++) while (p % 2 ? d.pose().x > 12 : d.pose().x < 32) run(s, d, 1 / 60, { drive: p % 2 ? -1 : 1 });
+    return strip(s, 'packed', 32.925, 33.325) - 3;
+  };
+  const slow = packed(1.5, 1), fast = packed(3, 1), three = packed(3, 3);
+  assert.ok(slow > 0.2 && slow < 0.8, `one pass packs ${slow}`);
+  assert.ok(Math.abs(slow - fast) < 0.1 * slow, `slow ${slow}, fast ${fast}`);
+  assert.ok(three > 2 * fast, `one ${fast}, three ${three}`);
+});
+
+test('dozer: leaves track marks on loose soil, and digging clears them', () => {
+  const s = fluffy(1.5), d = start(s, 12, 32.125); run(s, d, 6, { drive: 1 });
+  const right = 32.125 + FEEL.dozer.gauge / 2;
+  assert.ok(strip(s, 'tread', right - 0.2, right + 0.2) > 150, `mark ${strip(s, 'tread', right - 0.2, right + 0.2)}`);
+  assert.strictEqual(strip(s, 'tread', 40, 42), 0);
+  s.dig(22, right, 1, 0.05);
+  assert.strictEqual(s.tread[Math.round(right / C) * N + Math.round(22 / C)], 0);
+});
+
+test('dozer: track marks survive on a steep loose pile', () => {
+  const s = yard(), d = start(s, 39, 21), each = balanced(s);
+  while (d.pose().x < 54) run(s, d, 1 / 60, { drive: 1 }, each);
+  run(s, d, 2, {}, each);
+  let marked = 0; for (let k = 0; k < N * N; k++) if (s.tread[k] > 64 && s.loose[k] > 0.3) marked++;
+  assert.ok(marked > 40, `${marked} columns still marked`); // two tracks, two columns wide, over about 8 m: 128 at most
+});
+
+test('dozer: parked, or on firm ground, it changes nothing', () => {
+  const a = fluffy(0.3), da = start(a, 20), soft = a.packed.slice(); run(a, da, 3);
+  let worst = 0; a.packed.forEach((v, k) => { worst = Math.max(worst, Math.abs(v - soft[k])); });
+  assert.ok(worst < 0.002, `parked, it packed ${worst}`);
+  const b = flat(), db = start(b, 20), firm = b.ground.slice(); run(b, db, 3, { drive: 1, turn: 0.5 });
+  assert.deepStrictEqual(b.ground, firm);
+});
+
 test('dozer: undo restores it exactly', () => {
   const s = yard(), d = start(s, 16, 46); run(s, d, 2, { drive: 1, blade: -1 });
   const saved = [s.save(), d.save()];

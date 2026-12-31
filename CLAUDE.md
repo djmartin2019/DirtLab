@@ -35,6 +35,7 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 - Water uses virtual pipes: flux between neighbours follows the difference in surface height, limited to what the cell holds.
 - The blade is a level edge with a position and heading. Moving forward, it takes all soil above the edge. Past capacity it spills off both ends, and lifting it or backing up leaves the load in front. Where the ground ahead is lower than the edge, the load falls out until it is level.
 - The dozer rides on points along its tracks that read the ground height and push back like springs. The soil is not a Rapier collider. Load on the blade drags in proportion to its volume.
+- Tracks turn loose soil into packed soil by distance rolled, and squeeze some out sideways as ruts. Track marks (`tread`) let loose soil hold 45 degrees until it is disturbed. Packing keeps volume: packed soil is firmer, not denser. Blade cuts and digging loosen it again.
 - While the blade is down it holds its height above sea level, not above the tracks. Otherwise every dip drives it deeper.
 - Fixed tick of 1/60 s. Same inputs, same world.
 
@@ -45,7 +46,7 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 - Soil on the blade is a number, not a shape. The blade does not hold back water.
 - The blade cuts whole columns, so its lane can sit up to half a cell (0.125 m) off centre. Spilled soil then slides back into the cut more on one side than the other.
 - Past 45 degrees of tilt the dozer gets a push back toward level. That is a game assist, not physics.
-- The dozer ignores water, does not pack or sink into loose soil, and only the blade moves soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.
+- The dozer ignores water, and loose soil does not slow it. Only the blade and tracks move soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.
 - Water does not erode soil or weaken it.
 - The slump pass covers the whole grid whenever anything is moving. Chunks and sleeping regions come later.
 

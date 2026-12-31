@@ -7,6 +7,7 @@ export const FEEL = {
     slumpRate: 0.22,   // share of the excess moved per pair of columns, per pass
     waterDamp: 0.996,  // share of the water flow kept each tick
   },
+  firmDeg: 45,         // steepest slope loose soil can hold once tracks have pressed it, degrees
   // Metres per tick at the centre of the brush (dump: m3 per tick, per m2 of brush radius squared).
   brush: { dig: 0.05, dump: 0.05, pour: 0.03 },
   // Dozer blade, metres. A full blade holds a wedge: width x height^2 x fill, in m3.
@@ -27,6 +28,8 @@ export const FEEL = {
     sideGrip: 200000,  // N per m/s of sideways slip
     friction: 0.9,
     antiTip: 600000,   // N m of help back toward level, growing past 45 degrees of tilt. 0 turns it off
+    packing: 0.15,     // metres of loose soil the tracks firm up per metre rolled. One pass is about 3 m of track
+    squeeze: 0.2,      // share of that pushed out sideways, which makes the ruts
     mass: 9000,
     length: 3, gauge: 2, trackWidth: 0.5, ride: 0.7, // ride: centre of mass above the bottom of the tracks
     bladeAhead: 2.2,   // cutting edge ahead of the centre
@@ -54,4 +57,5 @@ export const RANGES = {
   speed: [1, 6, 0.1],
   turnRate: [0.2, 2, 0.05],
   loadDrag: [0, 40000, 1000],
+  packing: [0, 0.5, 0.01],
 };

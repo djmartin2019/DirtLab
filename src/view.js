@@ -75,14 +75,14 @@ export function createView(canvas, sim, dozer) {
   const machine = createMachine(scene, sim, dozer);
 
   function upload() {
-    const { ground: g, water: w, rock, packed, loose, turf } = sim, drop = C * 0.75 / 0.8; // how far the sun's ray falls per cell
+    const { ground: g, water: w, rock, packed, loose, turf, tread } = sim, drop = C * 0.75 / 0.8; // how far the sun's ray falls per cell
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i, q = k * 4;
       // sweep from the sun's side: each cell inherits the shadow of the cell before it
       const from = i && j ? (shadow[k - 1] + shadow[k - N - 1]) * 0.5 - drop : -9;
       shadow[k] = Math.max(g[k], from);
       heights[q] = g[k]; heights[q + 1] = w[k]; heights[q + 2] = rock[k]; heights[q + 3] = shadow[k];
-      const l = Math.min(1, loose[k] * 12), t = turf[k] && l < 0.5 ? 1 : 0, r = !t && packed[k] < 0.01 ? 1 - l : 0;
+      const l = Math.min(1, loose[k] * 12) * (1 - tread[k] / 255 * 0.7), t = turf[k] && l < 0.5 ? 1 : 0, r = !t && packed[k] < 0.01 ? 1 - l : 0;
       weights[q] = t * 255; weights[q + 1] = t || r ? 0 : (1 - l) * 255; weights[q + 2] = l * 255; weights[q + 3] = r * 255;
     }
     H.needsUpdate = true; M.needsUpdate = true;

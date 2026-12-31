@@ -12,9 +12,10 @@ const G = 9.81;
 export const LOOSE_TAN = Math.tan(FEEL.sim.reposeDeg * Math.PI / 180); // default angle of repose
 const PACKED_TAN = 2.2;   // cut banks steeper than about 65 degrees crumble
 const PACKED_RATE = 0.04;
+const FIRM_TAN = Math.tan(FEEL.firmDeg * Math.PI / 180); // loose soil under track marks
 
 // `ground` is saved too: recomputing it can differ from the running value by rounding.
-const SAVED_LAYERS = ['rock', 'packed', 'loose', 'water', 'ground', 'fx', 'fy', 'turf'];
+const SAVED_LAYERS = ['rock', 'packed', 'loose', 'water', 'ground', 'fx', 'fy', 'turf', 'tread'];
 const SAVED_VALUES = ['bucket', 'soilStart', 'waterStart', 'seed', 'ticks', 'awake'];
 
 export class Sim {
@@ -24,6 +25,7 @@ export class Sim {
     this.ground = f();    // cached rock + packed + loose
     this.fx = f(); this.fy = f(); // water flux to the right and down, m3/s
     this.turf = new Uint8Array(N * N);
+    this.tread = new Uint8Array(N * N); // track marks, 0 to 255. Above 64 the soil also holds a steeper slope
     this.bucket = 0;
     this.parcels = [];    // soil in the air: {x,y,z,vx,vz,vy,vol}
     this.awake = true;
@@ -49,6 +51,7 @@ export class Sim {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
+  bare(k) { this.turf[k] = 0; this.tread[k] = 0; } // the surface here is freshly moved soil
   refresh() {
     for (let i = 0; i < N * N; i++) this.ground[i] = this.rock[i] + this.packed[i] + this.loose[i];
   }
@@ -86,7 +89,7 @@ export class Sim {
       const b = Math.min(want, this.packed[k]); this.packed[k] -= b;
       this.ground[k] = this.rock[k] + this.packed[k] + this.loose[k];
       this.bucket += (a + b) * AREA;
-      if (a + b > 0) this.turf[k] = 0;
+      if (a + b > 0) this.bare(k);
     });
     this.awake = true;
   }
@@ -118,16 +121,38 @@ export class Sim {
   }
   // How far the load reaches in front of the blade.
   loadLength() { const b = this.blade; return Math.max(C * 1.5, 2 * FEEL.blade.fill * b.height * Math.sqrt(b.load / b.capacity)); }
-  // Put soil on the ground at a point given in the blade's own directions. It is shared between the four
-  // nearest columns, so both sides get the same treatment. Off the map, it lands on the border.
+  // Put soil on the ground at a point given in the blade's own directions.
   heap(ahead, side, volume) {
     const b = this.blade, cos = Math.cos(b.heading), sin = Math.sin(b.heading);
-    const x = Math.min(N - 1, Math.max(0, (b.x + cos * ahead - sin * side) / C)), i = Math.min(N - 2, Math.floor(x)), u = x - i;
-    const z = Math.min(N - 1, Math.max(0, (b.z + sin * ahead + cos * side) / C)), j = Math.min(N - 2, Math.floor(z)), v = z - j;
+    this.place(b.x + cos * ahead - sin * side, b.z + sin * ahead + cos * side, volume);
+  }
+  // Add loose soil at a point. It is shared between the four nearest columns, so which side of a column
+  // the point falls on makes no difference. Off the map, it lands on the border. The caller must have
+  // taken the volume from somewhere.
+  place(px, pz, volume) {
+    const x = Math.min(N - 1, Math.max(0, px / C)), i = Math.min(N - 2, Math.floor(x)), u = x - i;
+    const z = Math.min(N - 1, Math.max(0, pz / C)), j = Math.min(N - 2, Math.floor(z)), v = z - j;
     const k = j * N + i, d = volume / AREA;
-    const add = (n, h) => { if (h > 0) { this.loose[n] += h; this.ground[n] += h; this.turf[n] = 0; } };
+    const add = (n, h) => { if (h > 0) { this.loose[n] += h; this.ground[n] += h; this.bare(n); } };
     add(k, d * (1 - u) * (1 - v)); add(k + 1, d * u * (1 - v)); add(k + N, d * (1 - u) * v); add(k + N + 1, d * u * v);
     this.awake = true;
+  }
+  // Press a patch of ground under a track: up to `depth` metres of loose soil turn to packed, and a share
+  // of that squeezes out past the nearer side. Volume is kept: packing makes soil firm, not smaller.
+  tamp(x, z, heading, length, width, depth, squeeze, mark) {
+    const cos = Math.cos(heading), sin = Math.sin(heading), r = (length + width) / 2;
+    const i0 = Math.max(0, Math.floor((x - r) / C)), i1 = Math.min(N - 1, Math.ceil((x + r) / C));
+    const j0 = Math.max(0, Math.floor((z - r) / C)), j1 = Math.min(N - 1, Math.ceil((z + r) / C));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const dx = i * C - x, dz = j * C - z, ahead = dx * cos + dz * sin, side = dz * cos - dx * sin, k = j * N + i;
+      if (ahead <= -length / 2 || ahead > length / 2 || side <= -width / 2 || side > width / 2 || !this.loose[k]) continue;
+      const take = Math.min(this.loose[k], depth), out = take * squeeze;
+      this.loose[k] -= take; this.packed[k] += take - out;
+      this.ground[k] = this.rock[k] + this.packed[k] + this.loose[k];
+      this.tread[k] = Math.min(255, this.tread[k] + mark);
+      const past = (side < 0 ? -1 : 1) * (width / 2 + C);
+      this.place(x + cos * ahead - sin * past, z + sin * ahead + cos * past, out * AREA);
+    }
   }
   // Move to a new pose, in steps shorter than a cell so that a fast blade skips nothing.
   moveBlade(x, z, heading, edge) {
@@ -171,7 +196,7 @@ export class Sim {
       if (l + p <= 0) return; // bare rock
       this.loose[k] -= l; this.packed[k] -= p;
       this.ground[k] = this.rock[k] + this.packed[k] + this.loose[k];
-      this.turf[k] = 0; this.awake = true;
+      this.bare(k); this.awake = true;
       b.load += (l + p) * AREA;
     });
     const over = b.load - b.capacity;
@@ -194,7 +219,7 @@ export class Sim {
     for (const { k, gap, v } of gaps) {
       const part = v * total / sum;
       if (gap > 0.5) { deep.push(k); falling += part; continue; }
-      this.loose[k] += part / AREA; this.ground[k] += part / AREA; this.turf[k] = 0;
+      this.loose[k] += part / AREA; this.ground[k] += part / AREA; this.bare(k);
     }
     // A long way down, it travels through the air as parcels.
     if (falling > 0) for (let n = 0; n < 4; n++) {
@@ -229,7 +254,7 @@ export class Sim {
       const ci = Math.round(p.x / C), cj = Math.round(p.z / C), d = p.vol / AREA / 9;
       for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
         const k = (cj + b) * N + ci + a;
-        this.loose[k] += d; this.ground[k] += d; this.turf[k] = 0;
+        this.loose[k] += d; this.ground[k] += d; this.bare(k);
       }
       this.awake = true;
     }
@@ -240,8 +265,17 @@ export class Sim {
     const g = this.ground;
     let d = g[a] - g[b];
     if (d < 0) { const t = a; a = b; b = t; d = -d; }
-    const lim = this.looseTan * len;
-    if (d <= lim + 1e-4) return 0;
+    if (d <= this.looseTan * len + 1e-4) return 0;
+    return this.slide(a, b, len, d);
+  }
+  // The rare half of slip(), kept apart so that the common half stays small enough for V8 to inline.
+  slide(a, b, len, d) {
+    const g = this.ground;
+    let lim = this.looseTan * len;
+    if (this.tread[a] > 64) { // pressed by tracks: holds a steeper slope
+      lim = Math.max(lim, FIRM_TAN * len);
+      if (d <= lim + 1e-4) return 0;
+    }
     let m = Math.min(this.loose[a], (d - lim) * this.slumpRate);
     this.loose[a] -= m;
     if (this.loose[a] < 1e-9) {
@@ -251,6 +285,10 @@ export class Sim {
     if (m < 1e-7) { this.loose[a] += m; return 0; }
     this.loose[b] += m; g[a] -= m; g[b] += m;
     this.turf[a] = 0; this.turf[b] = 0;
+    if (m > 1e-3) { // sliding soil wears marks away: 5 cm of it hides them
+      const wear = m * 5100;
+      this.tread[a] = Math.max(0, this.tread[a] - wear); this.tread[b] = Math.max(0, this.tread[b] - wear);
+    }
     return m;
   }
   slump(flip) {
