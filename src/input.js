@@ -6,10 +6,10 @@ import { KIT, plan, nearestBuilt } from '../kit.js';
 const $ = id => document.getElementById(id);
 const KEYS = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF']);
 
-export function createInput(canvas, sim, dozer, view, say, firstMap) {
+export function createInput(canvas, sim, { dozer, excavator }, view, say, firstMap) {
   const { cam, pick } = view, feel = FEEL.camera;
   const rates = { ...FEEL.brush }; // the tuning panel changes this copy
-  let tool = 'dig', using = null, last = null, hover = null, cursor = null;
+  let tool = 'dig', using = null, last = null, hover = null, cursor = null, machine = dozer, aim = null;
   const pointers = new Map(), undo = [];
 
   function setTool(t) {
@@ -19,7 +19,8 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
     if (t === 'water') say('Hold to pour. Water runs to the lowest ground.');
     if (t === 'look') say('Drag to turn. Two fingers turn and zoom with any tool.');
     if (t === 'dig') say('Hold to dig. Steep banks will crumble.');
-    $('kit').hidden = t !== 'build'; $('size').parentNode.hidden = t === 'build';
+    if (t === 'arm') say('Point where to dig and hold. Space empties the bucket.');
+    $('kit').hidden = t !== 'build'; $('size').parentNode.hidden = t === 'build' || t === 'arm';
     if (t === 'build') choose(piece);
   }
   $('tools').addEventListener('click', e => { if (e.target.dataset.t) setTool(e.target.dataset.t); });
@@ -44,7 +45,7 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
       const group = nearestBuilt(sim.structures, at.x, at.z);
       return (shown = { x, z, on: sim.structures, group, ok: false, pieces: group && sim.structures.filter(p => p.group === group) }).pieces && shown;
     }
-    const p = plan(sim, piece, x, z, quarter, dozer.pose());
+    const p = plan(sim, piece, x, z, quarter, [dozer.pose(), excavator.pose()]);
     return shown = { x, z, on: sim.structures, pieces: p.pieces, ok: !p.error, error: p.error };
   }
   function construct() {
@@ -58,24 +59,29 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
     if (e.target.closest?.('.lil-gui')) return; // typing a number in the tuning panel
     if (e.target.tagName === 'SELECT' && e.key.length === 1) { e.preventDefault(); e.target.blur(); } // letters drive; they must not pick from a list
     if (KEYS.has(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (e.code === 'KeyF' && !e.repeat && !sim.blade.down) pushUndo(); // each push can be undone
+      if (e.code === 'KeyF' && !e.repeat && machine === dozer && !sim.blade.down) pushUndo(); // each push can be undone
       if (/Key[WASD]/.test(e.code) && !following) { following = true; settling = true; }
       held.add(e.code);
     }
-    if (e.key === 'b' && !e.repeat && !e.ctrlKey && !e.metaKey) fitBlade(BLADES[(BLADES.indexOf(dozer.bladeId) + 1) % BLADES.length]);
-    if (e.key === 'q' && !e.repeat && !e.ctrlKey && !e.metaKey) { if (dozer.spec.angle) dozer.swing(); else say('Only the angled blade swings. Press B to change blade.'); }
+    if (e.code === 'Space' && machine === excavator && !e.ctrlKey && !e.metaKey && !e.altKey) { // not a click on whichever button was used last
+      e.preventDefault(); if (e.target !== document.body) e.target.blur?.();
+      if (!e.repeat) emptyBucket();
+    }
+    if (e.key === 'x' && !e.repeat && !e.ctrlKey && !e.metaKey) board(machine === dozer ? excavator : dozer);
+    if (e.key === 'b' && machine === dozer && !e.repeat && !e.ctrlKey && !e.metaKey) fitBlade(BLADES[(BLADES.indexOf(dozer.bladeId) + 1) % BLADES.length]);
+    if (e.key === 'q' && machine === dozer && !e.repeat && !e.ctrlKey && !e.metaKey) { if (dozer.spec.angle) dozer.swing(); else say('Only the angled blade swings. Press B to change blade.'); }
     if (e.key === 't' && !e.repeat && !e.ctrlKey && !e.metaKey) $('flip').click();
     if (e.key === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey && sim.silos.length) $('gate').click();
     if (e.key === 'e' && !e.ctrlKey && !e.metaKey && !e.repeat && tool === 'build') turnPiece();
     if (e.key === 'c' && !e.ctrlKey && !e.metaKey) overview();
-    const t = { 1: 'dig', 2: 'dump', 3: 'water', 4: 'look', 5: 'build' }[e.key];
-    if (t) setTool(t);
+    const t = { 1: 'dig', 2: 'dump', 3: 'water', 4: 'look', 5: 'build', 6: 'arm' }[e.key];
+    if (t && (t !== 'arm' || machine === excavator)) setTool(t);
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); }
   });
 
   let map = firstMap;
   const BLADES = Object.keys(FEEL.blades);
-  const save = () => ({ sim: sim.save(), dozer: dozer.save(), map });
+  const save = () => ({ sim: sim.save(), dozer: dozer.save(), excavator: excavator.save(), map });
   // ---------- driving
   const held = new Set();
   let following = false, settling = false;
@@ -83,27 +89,43 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
   addEventListener('keyup', e => held.delete(e.code));
   addEventListener('blur', () => held.clear());
   const axis = (plus, minus) => held.has(plus) - held.has(minus);
-  const driving = () => ({ drive: axis('KeyW', 'KeyS'), turn: axis('KeyA', 'KeyD'), blade: axis('KeyR', 'KeyF') });
-  // The camera follows while the dozer moves. Turning or zooming by hand takes over that part.
+  const keys = () => ({ drive: axis('KeyW', 'KeyS'), turn: axis('KeyA', 'KeyD'), blade: axis('KeyR', 'KeyF') });
+  // What a machine should do this tick. The one nobody is in just stands there.
+  const controls = m => m !== machine ? {} : { ...keys(), aim, dig: !!aim && !!using };
+  // Get into a machine.
+  function board(m) {
+    machine = m; following = settling = true; aim = null;
+    const digger = m === excavator;
+    $('machine').value = digger ? 'excavator' : 'dozer'; $('t-arm').hidden = $('empty').hidden = !digger; $('blade-type').hidden = digger;
+    for (const e of document.querySelectorAll('[data-m]')) e.hidden = (e.dataset.m === 'excavator') !== digger;
+    setTool(digger ? 'arm' : 'dig');
+  }
+  $('machine').onchange = () => { board($('machine').value === 'dozer' ? dozer : excavator); $('machine').blur(); };
+  // The camera follows while the machine moves. Turning or zooming by hand takes over that part.
   function steerCamera(seconds) {
-    const { drive, turn } = driving();
-    if (following && (drive || turn || settling)) view.follow(seconds, settling, !pointers.size || using);
+    const { drive, turn } = keys();
+    if (following && (drive || turn || settling)) view.follow(machine, seconds, settling, !pointers.size || using);
     if (settling && Math.abs(cam.dist - feel.follow.dist) < 0.5 && Math.abs(cam.pitch - feel.follow.pitch) < 0.02) settling = false;
   }
 
   const pushUndo = () => { undo.push(save()); if (undo.length > 8) undo.shift(); $('undo').disabled = false; };
-  $('undo').onclick = () => { if (undo.length) { const u = undo.pop(); sim.load(u.sim); dozer.load(u.dozer); $('blade-type').value = dozer.bladeId; if (u.map !== map) { showMap(u.map); overview(); } } $('undo').disabled = !undo.length; };
+  $('undo').onclick = () => { if (undo.length) { const u = undo.pop(); sim.load(u.sim); dozer.load(u.dozer); excavator.load(u.excavator); $('blade-type').value = dozer.bladeId; if (u.map !== map) { showMap(u.map); overview(); } } $('undo').disabled = !undo.length; };
   // ---------- maps. Changing map can be undone like anything else.
   for (const m of SCENARIOS) $('map').add(new Option(m.name, m.id));
   function showMap(m) { map = m; $('map').value = m.id; history.replaceState(null, '', '#' + m.id); say(m.hint); } // the address remembers it
-  function openMap(m) { sim.load(m.build().save()); dozer.place(m.start); showMap(m); overview(); }
+  function openMap(m) { sim.load(m.build().save()); dozer.place(m.start); excavator.place(m.digger); showMap(m); overview(); }
   $('map').onchange = () => { pushUndo(); openMap(SCENARIOS.find(m => m.id === $('map').value)); $('map').blur(); };
   showMap(map); overview();
   // ---------- blades
   for (const id of BLADES) $('blade-type').add(new Option(FEEL.blades[id].name, id));
   function fitBlade(id) { pushUndo(); dozer.fit(id); $('blade-type').value = id; say(FEEL.blades[id].hint); }
   $('blade-type').onchange = () => { fitBlade($('blade-type').value); $('blade-type').blur(); };
-  $('flip').onclick = () => { pushUndo(); dozer.flip(); };
+  $('flip').onclick = () => { pushUndo(); machine.flip(); };
+  function emptyBucket() {
+    if (sim.scoop <= 0) return say('The bucket is empty. Point where to dig and hold.');
+    pushUndo(); excavator.empty();
+  }
+  $('empty').onclick = emptyBucket;
   $('gate').onclick = () => {
     if (!sim.silos.some(o => o.held > 0)) return say('The silo is empty. Push dirt onto the grate to fill it.');
     pushUndo(); sim.gate(); $('gate').blur();
@@ -139,10 +161,16 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
   for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { if (t === 'pointerup' && using && tool === 'build') construct(); pointers.delete(e.pointerId); using = null; });
   canvas.addEventListener('pointerleave', () => { hover = null; });
 
-  const radius = () => +$('size').value;
+  const radius = () => tool === 'arm' ? FEEL.excavator.bucket.width / 2 : +$('size').value;
   // Called once per simulation tick, before the step.
   function act(now) {
     const src = using || hover, r = radius();
+    aim = null;
+    if (tool === 'arm') { // the ring shows where the bucket will really go
+      aim = src ? pick(src.x, src.y) : null; cursor = aim && excavator.nearest(aim);
+      if (using && !using.saved) { pushUndo(); using.saved = true; }
+      return;
+    }
     cursor = src && tool !== 'look' && tool !== 'build' ? pick(src.x, src.y) : null;
     if (!using || !cursor || now - using.at < 70) return; // short wait, so a second finger can join
     if (!using.saved) { pushUndo(); using.saved = true; }
@@ -157,5 +185,5 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
     last = cursor;
   }
 
-  return { act, planned, driving, get map() { return map; }, get following() { return following; }, steerCamera, rates, radius, get cursor() { return cursor; } };
+  return { act, planned, controls, get machine() { return machine; }, get map() { return map; }, get following() { return following; }, steerCamera, rates, radius, get cursor() { return cursor; } };
 }

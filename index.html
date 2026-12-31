@@ -35,6 +35,7 @@ button{font:600 17px/1 Barlow,sans-serif;min-height:46px;border:2px solid #17150
 #kit button{min-height:40px;font-size:16px}
 button[aria-pressed=true]{background:#17150f;color:#ffc414}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[hidden],select[hidden],span[hidden]{display:none}
 button:disabled{opacity:.4;cursor:default}
 label{display:flex;align-items:center;gap:8px;flex:1}
 input{flex:1;height:44px;accent-color:#17150f;margin:0}
@@ -47,18 +48,20 @@ main .lil-gui input{height:var(--widget-height)}
 <body>
 <main>
   <canvas id="view" aria-label="3D block of land you can dig, dump soil on and pour water over"></canvas>
-  <header><h1>Dirt lab</h1><div id="picks"><select id="map" aria-label="Map"></select><select id="blade-type" aria-label="Dozer blade"></select></div><p id="hint"></p><p id="keys">Dozer: <b>W A S D</b> drive, <b>F</b> blade down, <b>R</b> blade up, <b>B</b> change blade, <b>Q</b> swing it, <b>T</b> flip upright, <b>G</b> silo gate, <b>C</b> overview</p></header>
+  <header><h1>Dirt lab</h1><div id="picks"><select id="map" aria-label="Map"></select><select id="machine" aria-label="Machine"><option value="dozer">Bulldozer</option><option value="excavator">Excavator</option></select><select id="blade-type" aria-label="Dozer blade"></select></div><p id="hint"></p><p id="keys"><b>W A S D</b> drive, <b>X</b> change machine, <b>T</b> flip upright, <b>C</b> overview, <b>G</b> silo gate<br><span data-m="dozer"><b>F</b> blade down, <b>R</b> blade up, <b>B</b> change blade, <b>Q</b> swing it</span><span data-m="excavator" hidden><b>Hold</b> to dig, <b>Space</b> to empty the bucket</span></p></header>
 </main>
 <section id="panel" aria-label="Controls">
   <div id="ledger">
     <span><b id="bucket">0.0 m³</b>in bucket</span>
     <span><b id="air">0.0 m³</b>in the air</span>
     <span><b id="blade">0.0 m³</b>on blade</span>
+    <span hidden><b id="scoop">0.0 m³</b>in digger</span>
     <span><b id="machines">0.0 m³</b>in machines</span>
     <span><b id="soil">0 m³</b>in ground</span>
     <span><b id="drift">0.000</b>m³ lost</span>
   </div>
   <div id="tools">
+    <button id="t-arm" data-t="arm" aria-pressed="false" hidden>Bucket</button>
     <button id="t-dig" data-t="dig" aria-pressed="true">Dig</button>
     <button id="t-dump" data-t="dump" aria-pressed="false">Dump</button>
     <button id="t-water" data-t="water" aria-pressed="false">Water</button>
@@ -67,8 +70,9 @@ main .lil-gui input{height:var(--widget-height)}
   </div>
   <div id="kit" hidden><button id="turn" title="Turn the piece (E)">Turn</button></div>
   <div><label for="size">Size<input id="size" type="range" min="0.8" max="4" step="0.1" value="1.8"></label>
+    <button id="empty" hidden title="Empty the bucket where it points (Space)">Empty bucket</button>
     <button id="gate" hidden title="Open or shut the silo gate">Open silo</button>
-    <button id="flip" title="Put the dozer back on its tracks">Flip</button>
+    <button id="flip" title="Put the machine back on its tracks">Flip</button>
     <button id="undo" disabled>Undo</button><button id="reset">Reset</button></div>
 </section>
 <script type="module" src="/src/main.js"></script>

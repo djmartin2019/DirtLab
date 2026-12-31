@@ -6,7 +6,7 @@ A browser sandbox where the ground can be dug, moved and flooded. The long-term 
 
 Soil is conserved. Nothing creates or deletes it.
 
-    ground + bucket + air + blade + machines = starting total, within 1e-6 m3, on every tick
+    ground + bucket + scoop + air + blade + machines = starting total, within 1e-6 m3, on every tick
 
 Anything new that holds soil (a truck bed, a hopper) becomes a term in that sum, in `soil()`, in the same change that adds it. Water follows the same rule. Only `pour()` adds water (springs call it), and it updates the expected total. One exception: `flow()` clamps cells that rounding leaves below zero (about 1e-18) and books the difference.
 
@@ -15,15 +15,16 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 ## Architecture
 
 - `sim.js`: all soil and water physics. No DOM, no rendering, no wall-clock time, no `Math.random` (use `sim.rand()`). Anything a later tick depends on must be in `save()`.
-- `vehicle.js`: the dozer, a Rapier rigid body. Same rules as `sim.js`, with its own `save()` and `load()`. Soil stays in `sim.js`, including soil on the blade.
-- `scenarios.js`: the maps. Each entry has a name, a hint, a dozer start and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
+- `tracked.js`: `TrackedMachine`, a Rapier rigid body on two tracks: driving, walls, bumping into `others`, flipping. Same rules as `sim.js`, with its own `save()` and `load()`. Each machine extends it with a tool.
+- `vehicle.js`: `Dozer`, with a blade. `excavator.js`: `Excavator`, with an arm and bucket. Soil stays in `sim.js`, including soil on the blade (`sim.blade.load`) and in the excavator's bucket (`sim.scoop`). `sim.bucket` is the Dig tool's, not the excavator's.
+- `scenarios.js`: the maps. Each entry has a name, a hint, a start for the dozer and one for the excavator (`digger`), and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
 - `structures.js`: decks, posts, conveyor belts and silos as plain data, and the geometry to stand on them. A map lists its own. Each one is a separate piece, so that players can place them later.
 - `kit.js`: the pieces players can place, and the rules for where they fit and what they snap to. `plan()` returns the parts, `sim.build()` adds them under one group number and `sim.demolish()` takes that group away. Pieces that came with the map have no group and stay.
 - `camera.js`: where the camera may look from: over pit walls, and never from underground. No DOM.
 - `feel.js`: every feel value and slider range. Plain data.
-- `src/`: rendering (`view.js`, `shaders.js`, `machine.js` for the dozer model and `src/structures.js` for structures, `gems.js` for diamonds), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `pour`, `setTune`, `save` and `load`. It never writes to the arrays.
+- `src/`: rendering (`view.js`, `shaders.js`, `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `src/structures.js` for structures, `gems.js` for diamonds), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `pour`, `setTune`, `save` and `load`. It never writes to the arrays.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `vehicle.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `vehicle.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -44,6 +45,8 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 - The blade is a level edge with a position and heading. Moving forward, it takes all soil above the edge. Past capacity it spills off both ends, and lifting it or backing up leaves the load in front. Where the ground ahead is lower than the edge, the load falls out until it is level.
 - Blades are entries in `FEEL.blades`: size, how deep they reach, how hard they pull. The angled blade sends all its spill to its trailing end. Changing blade leaves the load on the ground. The physics treats every blade as a flat edge: the U-blade's wings are only drawn.
 - The dozer rides on points along its tracks that read the ground height and push back like springs. The soil is not a Rapier collider. Load on the blade drags in proportion to its volume.
+- The excavator is point and dig: the bucket goes to the nearest place it can reach to the pointer, and `solveArm()` works out the joints. Hold to dig. Letting go always keeps the load. Only `empty()` (Space, or the Empty bucket button) drops it, so a stray swipe cannot. It takes soil from the top of a column down, so it cannot undercut a wall.
+- Both machines are always on the map and both run every tick. The player is in one of them.
 - Tracks turn loose soil into packed soil by distance rolled, and squeeze some out sideways as ruts. Track marks (`tread`) let loose soil hold 45 degrees until it is disturbed. Packing keeps volume: packed soil is firmer, not denser. Blade cuts and digging loosen it again.
 - While the blade is down it holds its height above sea level, not above the tracks. Otherwise every dip drives it deeper.
 - Fixed tick of 1/60 s. Same inputs, same world.
@@ -62,6 +65,8 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 - Past 45 degrees of tilt the dozer gets a push back toward level. That is a game assist, not physics.
 - The dozer ignores water, and loose soil does not slow it. Only the blade and tracks move soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.
 - The blade cuts clay as easily as dirt. The dozer drives through diamonds, and nothing can pick them up yet.
+- The excavator's arm passes through machines and structures. Digging and carrying put no force on it, so it never tips from a load.
+- Machines are round when they bump into each other. The blade is not included.
 - Water does not erode soil or weaken it.
 - The slump pass covers the whole grid whenever anything is moving. Chunks and sleeping regions come later.
 

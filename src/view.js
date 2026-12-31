@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { N, C } from '../sim.js';
 import { FEEL } from '../feel.js';
-import { createMachine } from './machine.js';
+import { createDozer } from './dozer.js';
+import { createExcavator } from './excavator.js';
 import { createGems } from './gems.js';
 import { clearPitch, abovePitch } from '../camera.js';
 import { createStructures, deckShadows } from './structures.js';
@@ -26,7 +27,7 @@ function wallGeometry() {
   return new THREE.BufferGeometry().setIndex(idx);
 }
 
-export function createView(canvas, sim, dozer) {
+export function createView(canvas, sim, { dozer, excavator }) {
   // Ask for the fast GPU: laptops with two otherwise draw this on the slow one. Antialiasing is
   // costly at Retina resolution, where the pixels are already small, so it is only used below that.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: (devicePixelRatio || 1) < 2, alpha: true, powerPreference: 'high-performance' });
@@ -77,7 +78,9 @@ export function createView(canvas, sim, dozer) {
   }
 
   const gems = createGems(scene);
-  const machine = createMachine(scene, sim, dozer), structures = createStructures(scene), ghost = createStructures(scene, true);
+  const sun = new THREE.DirectionalLight(0xfff2dc, 2.6); sun.position.set(-0.8, 0.75, -0.4);
+  scene.add(sun, new THREE.HemisphereLight(0xcfe6ff, 0x8a7a60, 1.6)); // the land has its own lighting in its shader
+  const machines = [createDozer(scene, sim, dozer), createExcavator(scene, sim, excavator)], structures = createStructures(scene), ghost = createStructures(scene, true);
 
   let seam; // the one in the texture
   function upload() {
@@ -99,16 +102,16 @@ export function createView(canvas, sim, dozer) {
     H.needsUpdate = true; M.needsUpdate = true;
   }
 
-  // Ease the camera to a place behind the dozer. `settle` also eases zoom and tilt, for when following starts.
-  function follow(seconds, settle, swing) {
-    const f = FEEL.camera.follow, p = dozer.pose(), near = 1 - Math.exp(-f.move * seconds), round = 1 - Math.exp(-f.turn * seconds);
+  // Ease the camera to a place behind a machine. `settle` also eases zoom and tilt, for when following starts.
+  function follow(machine, seconds, settle, swing) {
+    const f = FEEL.camera.follow, p = machine.pose(), near = 1 - Math.exp(-f.move * seconds), round = 1 - Math.exp(-f.turn * seconds);
     cam.x += (p.x - cam.x) * near; cam.y += (p.y + f.height - cam.y) * near; cam.z += (p.z - cam.z) * near;
     if (settle) { cam.dist += (f.dist - cam.dist) * round; cam.pitch += (f.pitch - cam.pitch) * round; }
-    if (swing) { const d = Math.atan2(-Math.cos(p.heading), -Math.sin(p.heading)) - cam.yaw; cam.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * round; }
+    if (swing) { const d = Math.atan2(-Math.cos(p.heading), -Math.sin(p.heading)) + (machine.tune.viewFrom ?? 0) - cam.yaw; cam.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * round; }
   }
 
   const size = new THREE.Vector2();
-  let raised = 0; // extra pitch, to see the dozer over a pit wall
+  let raised = 0; // extra pitch, to see the machine over a pit wall
   function look(seconds, overWalls) {
     raised += ((overWalls ? clearPitch : abovePitch)(sim, cam) - cam.pitch - raised) * (1 - Math.exp(-FEEL.camera.follow.move * seconds));
     const ratio = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
@@ -137,7 +140,7 @@ export function createView(canvas, sim, dozer) {
   function draw(cursor, radius, planned) { // planned: { pieces, ok } to preview, or null
     if (cursor) cur.value.set(cursor.x, cursor.z, radius); else cur.value.set(0, 0, 0);
     px.value = canvas.height * 0.34;
-    upload(); placeSoil(); machine.place(); structures.place(sim); gems.place(sim);
+    upload(); placeSoil(); for (const m of machines) m.place(); structures.place(sim); gems.place(sim);
     ghost.show(planned?.pieces, planned?.ok ? 0x5dff8a : 0xff4a3a);
     renderer.render(scene, camera);
   }

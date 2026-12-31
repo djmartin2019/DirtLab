@@ -114,13 +114,13 @@ function planSilo(sim, x, z, dir, structures) {
 }
 
 // The parts for a piece at a spot, as { pieces, error }. error says why it does not fit, or is ''.
-// dozer: its pose, so that nothing solid is built on top of it.
-export function plan(sim, id, x, z, turn, dozer) {
+// machines: the pose of one, or a list, so that nothing solid is built on top of them.
+export function plan(sim, id, x, z, turn, machines) {
   const dir = DIRS[turn], grid = v => Math.round(v * 2) / 2, all = sim.structures; x = grid(x); z = grid(z);
   const made = id === 'ramp' ? planRamp(sim, x, z, dir, joints(all)) : id === 'bridge' ? planBridge(sim, x, z, dir, joints(all))
     : id === 'belt' ? planBelt(sim, x, z, dir, all) : planSilo(sim, x, z, dir, all);
   if (made.pieces.some(p => outline(p).some(([a, b]) => a < EDGE || b < EDGE || a > W - EDGE || b > W - EDGE))) made.error = 'That is off the edge of the map.';
-  else if (made.pieces.some(p => hits(p, dozer))) made.error ||= 'The dozer is in the way.';
+  else if ([machines].flat().some(m => made.pieces.some(p => hits(p, m)))) made.error ||= 'A machine is in the way.';
   return made;
 }
 // Corners of a piece seen from above.
@@ -130,7 +130,7 @@ function outline(p) {
   if (p.kind === 'belt') return [...p.spans.flatMap(outline), ...[-1, 1].flatMap(a => [-1, 1].map(b => [p.grate.x + a * p.grate.l / 2, p.grate.z + b * p.grate.w / 2]))];
   return [p.from, p.to].flatMap(e => [-1, 1].map(s => [e[0] - p.sin * s * p.width / 2, e[2] + p.cos * s * p.width / 2]));
 }
-const REACH = 2; // metres round the dozer's centre that must stay clear
+const REACH = 2; // metres round a machine's centre that must stay clear
 function hits(p, d) {
   if (p.kind === 'post') return Math.hypot(p.x - d.x, p.z - d.z) < REACH && p.bottom < d.y + 2 && p.top > d.y - 1;
   if (p.kind === 'silo') return false; // it drives under these. Their legs are posts

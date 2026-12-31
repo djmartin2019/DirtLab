@@ -54,6 +54,19 @@ export const FEEL = {
     bladeRate: 0.5,    // m/s, raising and lowering
     bladeUp: 0.8, bladeCarry: 0.25, // edge height against the tracks: raised, and where it drops its load
   },
+  // Excavator. Same units. The tip is the bottom of the bucket.
+  excavator: {
+    speed: 2, turnRate: 0.7, engine: 60000, brake: 600000, sideGrip: 300000, friction: 0.9, antiTip: 900000, packing: 0.15, squeeze: 0.2,
+    mass: 14000, length: 3.8, gauge: 2.4, trackWidth: 0.6, ride: 0.7,
+    boom: 5.2, stick: 3.6, wrist: 1.1,           // lengths of the arm's parts. wrist: its end, above the tip
+    foot: { x: 0.5, y: 0.75 },                   // where the boom is hinged, from the centre of mass
+    near: 3,                                     // closest the bucket comes to the centre
+    swingRate: 1.5, reachRate: 5, liftRate: 4,   // radians, metres and metres per second
+    bucket: { length: 1.5, width: 1.8 },
+    capacity: 2.5, digRate: 4, dumpRate: 8,      // m3, and m3 per second
+    clear: 1.5,                                  // metres above the ground it carries at
+    viewFrom: 0.55,                              // radians the camera sits to one side, so the arm does not hide the bucket
+  },
   camera: {
     start: { x: 31, y: 3, z: 31, yaw: 0.35, pitch: 0.78, dist: 62 },
     halfFov: 0.42,     // radians, vertical
@@ -77,4 +90,7 @@ export const RANGES = {
   turnRate: [0.2, 2, 0.05],
   loadDrag: [0, 40000, 1000],
   packing: [0, 0.5, 0.01],
+  capacity: [0.5, 6, 0.1],
+  digRate: [1, 12, 0.5],
+  swingRate: [0.5, 4, 0.1],
 };

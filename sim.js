@@ -18,7 +18,7 @@ const FIRM_TAN = Math.tan(FEEL.firmDeg * Math.PI / 180); // loose soil under tra
 
 // `ground` is saved too: recomputing it can differ from the running value by rounding.
 const SAVED_LAYERS = ['rock', 'packed', 'loose', 'water', 'ground', 'fx', 'fy', 'turf', 'tread', 'clay'];
-const SAVED_VALUES = ['bucket', 'soilStart', 'waterStart', 'seed', 'ticks', 'awake'];
+const SAVED_VALUES = ['bucket', 'scoop', 'soilStart', 'waterStart', 'seed', 'ticks', 'awake'];
 
 export class Sim {
   constructor() {
@@ -32,7 +32,8 @@ export class Sim {
     this.seam = null;     // height of the top of the clay before any digging, per column, for drawing the bands in a wall. Fixed, like rock
     this.standing = false; // true: firm soil holds at any steepness, so cut walls never crumble. Loose soil still slides
     this.gems = [];       // diamonds set in the rock: {x, y, z, size}. Fixed: soil only covers or uncovers them
-    this.bucket = 0;
+    this.bucket = 0;      // m3 taken by the Dig tool
+    this.scoop = 0;       // m3 in the excavator's bucket
     this.parcels = [];    // soil in the air: {x,y,z,vx,vz,vy,vol}
     this.structures = []; // decks and posts, from structures.js. Soil ignores decks and posts. Change with install(), build() and demolish()
     this.machines = [];   // one per belt: { belt, held: m3 in the hopper, slots: m3 on each stretch of belt, phase, stuck }
@@ -112,7 +113,7 @@ export class Sim {
     const blade = this.blade.load; let machines = 0;
     for (const m of this.machines) { machines += m.held; for (const v of m.slots) machines += v; }
     for (const o of this.silos) machines += o.held;
-    return { ground: s, bucket: this.bucket, air, blade, machines, total: s + this.bucket + air + blade + machines };
+    return { ground: s, bucket: this.bucket, scoop: this.scoop, air, blade, machines, total: s + this.bucket + this.scoop + air + blade + machines };
   }
   waterVolume() { let s = 0; for (let i = 0; i < N * N; i++) s += this.water[i]; return s * AREA; }
   soilDrift() { return this.soil().total - this.soilStart; }
@@ -150,6 +151,40 @@ export class Sim {
       this.parcels.push({ x: px, z: pz, y: this.heightAt(px, pz) + 3 + this.rand() * 1.5, vy: -1, vol: v / n });
     }
     return v;
+  }
+  // ---------- the excavator's bucket. A patch is a rectangle on the ground, `length` along its heading.
+  patch(x, z, heading, length, width, fn) {
+    const cos = Math.cos(heading), sin = Math.sin(heading), r = (length + width) / 2;
+    const i0 = Math.max(0, Math.floor((x - r) / C)), i1 = Math.min(N - 1, Math.ceil((x + r) / C));
+    const j0 = Math.max(0, Math.floor((z - r) / C)), j1 = Math.min(N - 1, Math.ceil((z + r) / C));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const dx = i * C - x, dz = j * C - z;
+      if (Math.abs(dx * cos + dz * sin) <= length / 2 && Math.abs(dz * cos - dx * sin) <= width / 2) fn(j * N + i);
+    }
+  }
+  highest(x, z, heading, length, width) { let top = -Infinity; this.patch(x, z, heading, length, width, k => { top = Math.max(top, this.ground[k]); }); return top; }
+  // Take up to `volume` of the soil above `floor` in a patch. Clay comes up slower.
+  scoopUp(x, z, heading, length, width, floor, volume) {
+    let above = 0;
+    this.patch(x, z, heading, length, width, k => { above += Math.max(0, Math.min(this.ground[k] - floor, this.loose[k] + this.packed[k])) * AREA; });
+    if (above <= 0 || volume <= 0) return;
+    const share = Math.min(1, volume / above);
+    this.patch(x, z, heading, length, width, k => {
+      const want = (this.ground[k] - floor) * share;
+      if (want <= 0) return;
+      const l = Math.min(want, this.loose[k]), d = Math.min(want - l, this.packed[k] - this.clay[k]), c = Math.min((want - l - d) * FEEL.clay.dig, this.clay[k]);
+      if (l + d + c <= 0) return;
+      this.loose[k] -= l; this.packed[k] -= d + c; this.trimClay(k);
+      this.ground[k] = this.rock[k] + this.packed[k] + this.loose[k];
+      this.scoop += (l + d + c) * AREA; this.bare(k); this.awake = true;
+    });
+  }
+  // Tip up to `volume` out at a point. It falls from there.
+  tipOut(x, y, z, volume) {
+    const v = Math.min(volume, this.scoop), keep = q => Math.min((N - 2) * C, Math.max(C, q)), n = 4;
+    if (v <= 0) return;
+    this.scoop -= v;
+    for (let i = 0; i < n; i++) this.parcels.push({ x: keep(x + this.rand() - 0.5), z: keep(z + this.rand() - 0.5), y: y + this.rand() * 0.4, vy: 0, vol: v / n });
   }
   // ---------- blade: a level edge that takes the soil above it as it moves forward
   // Change its size. Lift it first, so that it is empty.
