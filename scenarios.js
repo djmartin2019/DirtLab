@@ -3,6 +3,7 @@
 // To add a map, add an entry here: the picker and the tests find it on their own.
 import { Sim, yard, N, C } from './sim.js';
 import { FEEL } from './feel.js';
+import { deck, post } from './structures.js';
 
 const clamp01 = t => Math.min(1, Math.max(0, t));
 const ease = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
@@ -23,7 +24,7 @@ function along(path, x, z) {
 }
 
 // shape(x, z) gives { h: firm ground height, rock: rock height, loose, level: water surface, bare: no grass }.
-function build(shape, springs = []) {
+function build(shape, springs = [], structures = []) {
   const s = new Sim();
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = j * N + i, { h, rock = 1, loose = 0, level = 0, bare = false } = shape(i * C, j * C);
@@ -31,6 +32,7 @@ function build(shape, springs = []) {
     s.water[k] = Math.max(0, level - h - loose);
     s.turf[k] = bare || loose > 0 ? 0 : 1;
   }
+  s.structures = structures;
   s.springs = springs.map(p => ({ ...p }));
   return s.open();
 }
@@ -91,6 +93,23 @@ function flood() {
   }, [{ x: 32, z: 6, r: 4, rate: 3, left: 1150 }]);
 }
 
+// The start of a dirt works: a pit, a road, and a terrace. A ramp and bridge cross the road to the terrace,
+// and an earth ramp on the left comes back down, so you can drive a loop over and under.
+function works() {
+  const LOW = 4, HIGH = 7.6, X = 46, WIDE = 4.6, back = [[8, 32, LOW], [8, 13, HIGH]];
+  const shape = (x, z) => {
+    const road = Math.abs(z - 32.5) < 2.5, ground = LOW + rolling(x, z) * ease((z - 36) / 5) * ease((Math.abs(x - X) - 4) / 4);
+    let h = mix(ground, HIGH, ease((22.5 - z) / 3));
+    const r = along(back, x, z), on = road ? 0 : ease((5 - r.off) / 2.5) * ease((31 - z) / 1.5);
+    h = mix(h, r.h, on);
+    h -= 2.8 * ease((10 - Math.hypot(x - 20, z - 48)) / 5);
+    if (road) h = LOW;
+    return { h, rock: road ? LOW : 0.5, loose: cone(x, z, 28, 9, 2) + cone(x, z, 33, 52, 1.6), bare: road || on > 0.6 || Math.hypot(x - 20, z - 48) < 7 };
+  };
+  const posts = [39.5, 36.5, 28.5, 24].flatMap(z => [-1, 1].map(side => post(X + side * (WIDE / 2 - 0.2), z, LOW - 1, HIGH - 0.3)));
+  return build(shape, [], [deck([X, LOW, 56], [X, HIGH, 40], WIDE, true), deck([X, HIGH, 40], [X, HIGH, 18.5], WIDE), ...posts]);
+}
+
 const NEAR = Math.PI / 2; // heading toward the viewer. -NEAR faces away
 export const SCENARIOS = [
   { id: 'yard', name: 'Pond and pit', hint: 'Dig through the bank between the pond and the ditch.', start: FEEL.dozer.start, build: yard },
@@ -98,4 +117,5 @@ export const SCENARIOS = [
   { id: 'ravine', name: 'Ravine', hint: 'Ford the stream, fill the narrow neck to cross it, or block it and see where the water goes.', start: { x: 16, z: 34, heading: 0 }, build: ravine },
   { id: 'landslide', name: 'Landslide', hint: 'The road is under there. Dig at the bottom and more comes down, or take the ramp and work from the top.', start: { x: 32, z: 50, heading: -NEAR }, build: landslide },
   { id: 'flood', name: 'Rising lake', hint: 'The lake is rising and the old bank has a gap. Fill it, or let it come.', start: { x: 34, z: 52, heading: -NEAR }, build: flood },
+  { id: 'works', name: 'Dirt works', hint: 'Drive up the ramp, over the bridge, round the terrace and back along the road underneath.', start: { x: 40, z: 59, heading: 0 }, build: works },
 ];

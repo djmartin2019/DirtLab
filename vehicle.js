@@ -4,6 +4,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { N, C, DT } from './sim.js';
 import { FEEL } from './feel.js';
+import { deckUnder, deckCorners } from './structures.js';
 
 export const loadPhysics = () => RAPIER.init();
 
@@ -39,16 +40,30 @@ export class Dozer {
     // Corners of the roof, hood and rear. They only rub, and only matter once it has rolled over.
     this.hull = [];
     for (const [x, y, z] of [[-0.97, 1.67, 0.7], [0.27, 1.67, 0.7], [1.45, 1, 0.55], [-1.37, 0.7, 0.6]]) for (const side of [-1, 1]) this.hull.push({ x, y, z: z * side, rubs: true });
+    this.solids = []; this.builtFor = null; // colliders for the sim's structures, and the list they came from
     this.bladeId = 'straight';
     this.side = 1;   // which way the angled blade throws: 1 right, -1 left
     this.place(at);
   }
   get body() { return this.world.getRigidBody(this.handle); }
 
-  // Put the dozer down somewhere, standing still, with the blade up and empty.
-  place({ x, z, heading }) {
+  // Make the structures solid. The tracks do not use these: they only stop the hull.
+  raise() {
+    if (this.builtFor === this.sim.structures) return;
+    for (const h of this.solids) this.world.removeCollider(this.world.getCollider(h), false);
+    this.builtFor = this.sim.structures;
+    this.solids = this.builtFor.map(p => this.world.createCollider((p.kind === 'post'
+      ? RAPIER.ColliderDesc.cuboid(p.size / 2, (p.top - p.bottom) / 2, p.size / 2).setTranslation(p.x, (p.top + p.bottom) / 2, p.z)
+      : RAPIER.ColliderDesc.convexHull(new Float32Array(deckCorners(p).flat()))).setFriction(0)).handle);
+  }
+  // Height the ground, or a deck in reach of height y, offers at a point.
+  footing(x, z, y) { return Math.max(this.sim.surfaceAt(x, z), deckUnder(this.sim.structures, x, z, y)?.top ?? -Infinity); }
+
+  // Put the dozer down somewhere, standing still, with the blade up and empty. Give y to land on a deck near that height.
+  place({ x, z, heading, y = -Infinity }) {
+    this.raise();
     let top = -Infinity; // clear the highest ground under it
-    for (const f of this.feet) top = Math.max(top, this.sim.surfaceAt(x + f.x * Math.cos(heading) - f.z * Math.sin(heading), z + f.x * Math.sin(heading) + f.z * Math.cos(heading)));
+    for (const f of this.feet) top = Math.max(top, this.footing(x + f.x * Math.cos(heading) - f.z * Math.sin(heading), z + f.x * Math.sin(heading) + f.z * Math.cos(heading), y));
     const b = this.body;
     b.setTranslation({ x, y: top + this.tune.ride, z }, true);
     b.setRotation({ x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(heading / 2) }, true);
@@ -72,7 +87,7 @@ export class Dozer {
   // Back on its tracks where it is, facing the same way. The load drops, as when the blade lifts.
   flip() {
     const p = this.pose(), edge = WALL + this.tune.length / 2 + 0.1;
-    this.place({ x: clamp(p.x, edge, W - edge), z: clamp(p.z, edge, W - edge), heading: p.heading });
+    this.place({ x: clamp(p.x, edge, W - edge), z: clamp(p.z, edge, W - edge), heading: p.heading, y: p.y });
   }
   tipped() { return this.up().y < 0.4; }
 
@@ -95,14 +110,17 @@ export class Dozer {
     const damping = 2 * BOUNCE * t.mass * Math.sqrt(G / SINK) / this.feet.length;
     const fwd = this.forward(), idle = drive === 0;
     b.resetForces(true); b.resetTorques(true);
+    this.onDeck = false;
     // Parked, pull back toward where it stopped. Resisting speed alone would let it creep down slopes.
     const rolling = dot(lin, fwd);
     if (!idle) this.creep = 0; else if (this.creep !== 0 || Math.abs(rolling) < 0.1) this.creep = clamp(this.creep + rolling * DT, -0.1, 0.1);
     for (const foot of [...this.feet, ...this.hull]) {
       const r = rotate(q, foot), p = { x: at.x + r.x, y: at.y + r.y, z: at.z + r.z };
-      const dent = Math.min(MAX_DENT, this.sim.surfaceAt(p.x, p.z) - p.y);
+      const ground = this.sim.surfaceAt(p.x, p.z), held = deckUnder(this.sim.structures, p.x, p.z, p.y), deck = held && held.top > ground;
+      const dent = Math.min(MAX_DENT, (deck ? held.top : ground) - p.y);
       if (dent <= 0) continue;
-      const n = this.normal(p.x, p.z), spin = cross(ang, r);
+      if (deck && !foot.rubs) this.onDeck = true;
+      const n = deck ? held.deck.normal : this.normal(p.x, p.z), spin = cross(ang, r);
       const v = { x: lin.x + spin.x, y: lin.y + spin.y, z: lin.z + spin.z };
       const press = Math.max(0, spring * dent * n.y - damping * dot(v, n));
       // Grip: the track tries to move at the asked speed and turn rate, up to what friction allows.
@@ -117,7 +135,7 @@ export class Dozer {
       if (asked > grip) { f *= grip / asked; s *= grip / asked; }
       // Packing goes by distance rolled, so a slow pass and a fast one do the same.
       const rolled = Math.hypot(dot(v, along), dot(v, side)) * DT;
-      if (!foot.rubs && rolled > 1e-5) this.sim.tamp(p.x, p.z, this.heading, t.length * 0.92 / (POINTS - 1), t.trackWidth, t.packing * rolled * load * this.feet.length, t.squeeze, Math.ceil(rolled * 200));
+      if (!foot.rubs && !deck && rolled > 1e-5) this.sim.tamp(p.x, p.z, this.heading, t.length * 0.92 / (POINTS - 1), t.trackWidth, t.packing * rolled * load * this.feet.length, t.squeeze, Math.ceil(rolled * 200));
       b.addForceAtPoint({
         x: n.x * press + along.x * f + side.x * s, y: n.y * press + along.y * f + side.y * s, z: n.z * press + along.z * f + side.z * s,
       }, p, true);
@@ -150,7 +168,7 @@ export class Dozer {
     sim.blade.cast = Math.sign(this.slant);
     const heading = this.heading + this.slant;
     if (sim.blade.down) {
-      this.hold = clamp(this.hold + move, base + this.spec.deep, base + t.bladeCarry);
+      this.hold = clamp(this.hold + move, base + (this.onDeck ? 0.02 : this.spec.deep), base + t.bladeCarry);
       this.lift = this.hold - base;
       if (lever > 0 && this.lift >= t.bladeCarry - 1e-9) sim.liftBlade();
     } else {
@@ -160,11 +178,12 @@ export class Dozer {
     sim.moveBlade(x, z, heading, base + this.lift);
   }
 
-  save() { return { world: this.world.takeSnapshot(), heading: this.heading, lift: this.lift, hold: this.hold, creep: this.creep, bladeId: this.bladeId, side: this.side, slant: this.slant }; }
+  save() { return { world: this.world.takeSnapshot(), heading: this.heading, lift: this.lift, hold: this.hold, creep: this.creep, bladeId: this.bladeId, side: this.side, slant: this.slant, solids: this.solids, builtFor: this.builtFor, onDeck: this.onDeck }; }
   // Load the sim first: the blade itself is part of the sim.
   load(c) {
     this.world.free(); this.world = RAPIER.World.restoreSnapshot(c.world); this.world.timestep = DT;
     this.heading = c.heading; this.lift = c.lift; this.hold = c.hold; this.creep = c.creep;
     this.bladeId = c.bladeId; this.side = c.side; this.slant = c.slant;
+    this.solids = c.solids; this.builtFor = c.builtFor; this.onDeck = c.onDeck; // the snapshot holds their colliders
   }
 }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { N, C } from '../sim.js';
 import { FEEL } from '../feel.js';
 import { createMachine } from './machine.js';
+import { createStructures, deckShadows } from './structures.js';
 import { landVertex, landFragment, soilVertex, soilFragment } from './shaders.js';
 
 const W = (N - 1) * C;
@@ -72,7 +73,7 @@ export function createView(canvas, sim, dozer) {
     soil.geometry.setDrawRange(0, n);
   }
 
-  const machine = createMachine(scene, sim, dozer);
+  const machine = createMachine(scene, sim, dozer), structures = createStructures(scene);
 
   function upload() {
     const { ground: g, water: w, rock, packed, loose, turf, tread } = sim, drop = C * 0.75 / 0.8; // how far the sun's ray falls per cell
@@ -85,6 +86,10 @@ export function createView(canvas, sim, dozer) {
       const l = Math.min(1, loose[k] * 12) * (1 - tread[k] / 255 * 0.7), t = turf[k] && l < 0.5 ? 1 : 0, r = !t && packed[k] < 0.01 ? 1 - l : 0;
       weights[q] = t * 255; weights[q + 1] = t || r ? 0 : (1 - l) * 255; weights[q + 2] = l * 255; weights[q + 3] = r * 255;
     }
+    deckShadows(sim, (x, z) => {
+      const i = Math.round(x / C), j = Math.round(z / C), k = j * N + i;
+      if (i >= 0 && j >= 0 && i < N && j < N) heights[k * 4 + 3] = Math.max(heights[k * 4 + 3], g[k] + 0.2); // light still comes through the grating
+    });
     H.needsUpdate = true; M.needsUpdate = true;
   }
 
@@ -124,7 +129,7 @@ export function createView(canvas, sim, dozer) {
   function draw(cursor, radius) {
     if (cursor) cur.value.set(cursor.x, cursor.z, radius); else cur.value.set(0, 0, 0);
     px.value = canvas.height * 0.34;
-    upload(); placeSoil(); machine.place();
+    upload(); placeSoil(); machine.place(); structures.place(sim);
     renderer.render(scene, camera);
   }
 

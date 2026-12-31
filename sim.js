@@ -28,6 +28,7 @@ export class Sim {
     this.tread = new Uint8Array(N * N); // track marks, 0 to 255. Above 64 the soil also holds a steeper slope
     this.bucket = 0;
     this.parcels = [];    // soil in the air: {x,y,z,vx,vz,vy,vol}
+    this.structures = []; // decks and posts, from structures.js. Soil ignores them. Replace the list, never edit it
     this.springs = [];    // places water keeps coming from: {x, z, r, rate: m3/s, left: m3}
     this.awake = true;
     this.ticks = 0;
@@ -362,14 +363,14 @@ export class Sim {
     const c = {}; for (const k of SAVED_LAYERS) c[k] = this[k].slice();
     for (const k of SAVED_VALUES) c[k] = this[k];
     c.parcels = this.parcels.map(p => ({ ...p }));
-    c.blade = { ...this.blade }; c.springs = this.springs.map(p => ({ ...p }));
+    c.blade = { ...this.blade }; c.springs = this.springs.map(p => ({ ...p })); c.structures = this.structures;
     return c;
   }
   load(c) {
     for (const k of SAVED_LAYERS) this[k].set(c[k]);
     for (const k of SAVED_VALUES) this[k] = c[k];
     this.parcels = c.parcels.map(p => ({ ...p }));
-    this.blade = { ...c.blade }; this.springs = c.springs.map(p => ({ ...p }));
+    this.blade = { ...c.blade }; this.springs = c.springs.map(p => ({ ...p })); this.structures = c.structures;
   }
 }
 

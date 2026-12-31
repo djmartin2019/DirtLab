@@ -16,9 +16,9 @@ const books = s => i => {
 const at = (s, layer, x, z) => s[layer][Math.round(z / C) * N + Math.round(x / C)];
 const map = id => SCENARIOS.find(m => m.id === id);
 
-test('maps: five, with unique ids and everything the page needs', () => {
-  assert.strictEqual(SCENARIOS.length, 5);
-  assert.strictEqual(new Set(SCENARIOS.map(m => m.id)).size, 5);
+test('maps: six, with unique ids and everything the page needs', () => {
+  assert.strictEqual(SCENARIOS.length, 6);
+  assert.strictEqual(new Set(SCENARIOS.map(m => m.id)).size, 6);
   for (const m of SCENARIOS) assert.ok(m.name && m.hint && Number.isFinite(m.start.x + m.start.z + m.start.heading), m.id);
 });
 

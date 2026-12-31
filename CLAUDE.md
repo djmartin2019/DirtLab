@@ -17,10 +17,11 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 - `sim.js`: all soil and water physics. No DOM, no rendering, no wall-clock time, no `Math.random` (use `sim.rand()`). Anything a later tick depends on must be in `save()`.
 - `vehicle.js`: the dozer, a Rapier rigid body. Same rules as `sim.js`, with its own `save()` and `load()`. Soil stays in `sim.js`, including soil on the blade.
 - `scenarios.js`: the maps. Each entry has a name, a hint, a dozer start and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
+- `structures.js`: decks and posts as plain data, and the geometry to stand on them. A map lists its own. Each one is a separate piece, so that players can place them later.
 - `feel.js`: every feel value and slider range. Plain data.
-- `src/`: rendering (`view.js`, `shaders.js`, and `machine.js` for the dozer model), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `pour`, `setTune`, `save` and `load`. It never writes to the arrays.
+- `src/`: rendering (`view.js`, `shaders.js`, `machine.js` for the dozer model and `src/structures.js` for structures), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `pour`, `setTune`, `save` and `load`. It never writes to the arrays.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `vehicle.test.js`, `scenarios.test.js`, `blades.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `vehicle.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -47,6 +48,8 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 - Digging does not make soil swell. Real soil gains roughly 10 to 40% in volume when loosened. If this is added, reconcile mass, not volume.
 - Soil on the blade is a number, not a shape. The blade does not hold back water.
 - The blade cuts whole columns, so its lane can sit up to half a cell (0.125 m) off centre. Spilled soil then slides back into the cut more on one side than the other.
+- Decks are grating: soil and water ignore them, and soil on the blade falls through. Tracks stand on the highest deck within 0.5 m above them, and pass under anything higher. Only the hull uses Rapier colliders.
+- The cab does not hit low decks, only the lower hull does. Give decks at least 3 m of clearance, or close them in with `solid`.
 - Past 45 degrees of tilt the dozer gets a push back toward level. That is a game assist, not physics.
 - The dozer ignores water, and loose soil does not slow it. Only the blade and tracks move soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.
 - Water does not erode soil or weaken it.
