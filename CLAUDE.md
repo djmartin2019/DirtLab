@@ -27,9 +27,16 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 - `kit.js`: the pieces players can place, and the rules for where they fit and what they snap to. `plan()` returns the parts, `sim.build()` adds them under one group number and `sim.demolish()` takes that group away. Pieces that came with the map have no group and stay.
 - `camera.js`: where the camera may look from: over pit walls, and never from underground. No DOM.
 - `feel.js`: every feel value and slider range. Plain data.
-- `src/`: rendering (`view.js`, `shaders.js`, `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `src/structures.js` for structures, `gems.js` for diamonds), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `water.pour`, `setTune`, `save` and `load`. It never writes to the arrays.
+- `src/`: the page. It reads simulation state and changes it only through methods (`dig`, `dump`, `water.pour`, `build`, `setTune`, `save`, `load`). It never writes to the arrays.
+  - `main.js`: starts everything and runs the loop.
+  - `input.js`: `Input`, the player's current tool, machine and map. Sends keys and buttons to them.
+  - `tools.js` and `build.js`: a class for each tool in the bar.
+  - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
+  - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `hud.js` (the ledger and messages), `panel.js` (tuning sliders).
+  - Drawing: `view.js`, `shaders.js`, `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `structures.js`, `gems.js`.
+  - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.

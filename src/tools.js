@@ -1,0 +1,74 @@
+// What the pointer does. Each tool is a class, and the page shows a button for it with the id t-<id>.
+import { FEEL } from '../feel.js';
+import { $, say } from './page.js';
+
+export class Tool {
+  static holds = true;       // holding the button uses it, instead of turning the camera
+  static bar = null;         // id of the row of controls it needs, if any
+  constructor(input) {
+    this.input = input;
+    this.cursor = null;      // where to draw the ring, or null
+    this.aim = null;         // where the machine should reach, or null
+    this.keys = {};          // extra keys while it is chosen
+  }
+  get radius() { return 0; } // of the ring
+  get holds() { return this.constructor.holds; }
+  get bar() { return this.constructor.bar; }
+  hint() { return ''; }
+  chosen() { say(this.hint()); }
+  act() {}                   // once per simulation tick, before the step
+  released() {}              // the hold just ended
+  planned() { return null; } // pieces to preview: see view.draw()
+  // The ground under the pointer, or null.
+  target() { const p = this.input.pointer.spot; return p && this.input.view.pick(p.x, p.y); }
+  // Make a hold undoable, once.
+  markHold() { const { held } = this.input.pointer; if (!held.marked) { this.input.mark(); held.marked = true; } }
+}
+
+// Tools that paint along the pointer's path.
+class Brush extends Tool {
+  static bar = 'size';
+  get radius() { return +$('size').value; }
+  act(now) {
+    const { held } = this.input.pointer, at = this.cursor = this.target();
+    if (held !== this.stroke) { this.stroke = held; this.last = null; }
+    if (!held || !at || now - held.at < 70) return; // short wait, so a second finger can join
+    this.markHold();
+    const r = this.radius, from = this.last || at, steps = Math.max(1, Math.ceil(Math.hypot(at.x - from.x, at.z - from.z) / (r * 0.4)));
+    for (let i = 1; i <= steps; i++) this.dab(from.x + (at.x - from.x) * i / steps, from.z + (at.z - from.z) * i / steps, r, steps);
+    this.last = at;
+  }
+}
+class Dig extends Brush {
+  hint() { return 'Hold to dig. Steep banks will crumble.'; }
+  dab(x, z, r, steps) { this.input.sim.dig(x, z, r, this.input.rates.dig / Math.sqrt(steps)); }
+}
+class Dump extends Brush {
+  hint() { const { sim } = this.input; return sim.bucket > 0.05 ? `Hold to drop soil. Piles settle at about ${sim.tune.reposeDeg}°.` : 'The bucket is empty. Dig first.'; }
+  dab(x, z, r, steps) {
+    const { sim, rates } = this.input;
+    sim.dump(x, z, r, rates.dump * r * r / steps);
+    if (sim.bucket <= 0) say('The bucket is empty. Dig first.');
+  }
+}
+class Pour extends Brush {
+  hint() { return 'Hold to pour. Water runs to the lowest ground.'; }
+  dab(x, z, r, steps) { this.input.sim.water.pour(x, z, r, this.input.rates.pour / steps); }
+}
+class Look extends Tool {
+  static holds = false;
+  static bar = 'size'; // of no use here, but the page would jump about without it
+  hint() { return 'Drag to turn. Two fingers turn and zoom with any tool.'; }
+}
+// Points the excavator's bucket. The excavator does the digging itself.
+class Bucket extends Tool {
+  get radius() { return FEEL.excavator.bucket.width / 2; }
+  hint() { return 'Point where to dig and hold. Space empties the bucket.'; }
+  act() {
+    this.aim = this.target();
+    this.cursor = this.aim && this.input.machines.excavator.nearest(this.aim); // where the bucket will really go
+    if (this.input.pointer.held) this.markHold();
+  }
+}
+
+export const TOOLS = { dig: Dig, dump: Dump, water: Pour, look: Look, arm: Bucket };

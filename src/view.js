@@ -10,6 +10,7 @@ import { createStructures, deckShadows } from './structures.js';
 import { landVertex, landFragment, soilVertex, soilFragment } from './shaders.js';
 
 const W = (N - 1) * C;
+const MODELS = { dozer: createDozer, excavator: createExcavator };
 
 function surfaceGeometry() {
   const idx = new Uint32Array((N - 1) * (N - 1) * 6);
@@ -27,7 +28,7 @@ function wallGeometry() {
   return new THREE.BufferGeometry().setIndex(idx);
 }
 
-export function createView(canvas, sim, { dozer, excavator }) {
+export function createView(canvas, sim, machines) {
   // Ask for the fast GPU: laptops with two otherwise draw this on the slow one. Antialiasing is
   // costly at Retina resolution, where the pixels are already small, so it is only used below that.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: (devicePixelRatio || 1) < 2, alpha: true, powerPreference: 'high-performance' });
@@ -80,7 +81,7 @@ export function createView(canvas, sim, { dozer, excavator }) {
   const gems = createGems(scene);
   const sun = new THREE.DirectionalLight(0xfff2dc, 2.6); sun.position.set(-0.8, 0.75, -0.4);
   scene.add(sun, new THREE.HemisphereLight(0xcfe6ff, 0x8a7a60, 1.6)); // the land has its own lighting in its shader
-  const machines = [createDozer(scene, sim, dozer), createExcavator(scene, sim, excavator)], structures = createStructures(scene), ghost = createStructures(scene, true);
+  const models = Object.entries(machines).map(([id, m]) => MODELS[id](scene, sim, m)), structures = createStructures(scene), ghost = createStructures(scene, true);
 
   let seam; // the one in the texture
   function upload() {
@@ -140,7 +141,7 @@ export function createView(canvas, sim, { dozer, excavator }) {
   function draw(cursor, radius, planned) { // planned: { pieces, ok } to preview, or null
     if (cursor) cur.value.set(cursor.x, cursor.z, radius); else cur.value.set(0, 0, 0);
     px.value = canvas.height * 0.34;
-    upload(); placeSoil(); for (const m of machines) m.place(); structures.place(sim); gems.place(sim);
+    upload(); placeSoil(); for (const m of models) m.place(); structures.place(sim); gems.place(sim);
     ghost.show(planned?.pieces, planned?.ok ? 0x5dff8a : 0xff4a3a);
     renderer.render(scene, camera);
   }
