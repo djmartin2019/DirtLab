@@ -17,6 +17,10 @@ export function belt(grate, path, width = 1.1) {
   const spans = path.slice(1).map((p, n) => deck(path[n], p, width)), lengths = spans.map(d => Math.hypot(d.run, d.to[1] - d.from[1]));
   return { kind: 'belt', grate, path, width, spans, lengths, length: lengths.reduce((a, b) => a + b, 0) };
 }
+// silo: a bin on legs. Belts that end over it fill it, and its gate, at height `bottom`, drops the soil on the ground.
+// l, w: size along x and z. floor: height the bin's straight part starts at.
+export const silo = (x, z, l, w, bottom, floor, top, capacity) => ({ kind: 'silo', x, z, l, w, bottom, floor, top, capacity, spans: [deck([x - l / 2, bottom + 0.5, z], [x + l / 2, bottom + 0.5, z], w)] });
+export const inSilo = (s, x, z) => Math.abs(x - s.x) <= s.l / 2 && Math.abs(z - s.z) <= s.w / 2;
 export const onGrate = (g, x, z) => Math.abs(x - g.x) <= g.l / 2 && Math.abs(z - g.z) <= g.w / 2;
 // The point some metres along a belt, and which span it is on.
 export function beltPoint(b, along) {
@@ -25,8 +29,8 @@ export function beltPoint(b, along) {
   const t = Math.min(1, along / b.lengths[n]), { from, to } = b.spans[n];
   return { n, x: from[0] + (to[0] - from[0]) * t, y: from[1] + (to[1] - from[1]) * t, z: from[2] + (to[2] - from[2]) * t };
 }
-// The straight strips of a deck or belt, for collisions and shadows.
-export const strips = s => s.kind === 'deck' ? [s] : s.kind === 'belt' ? s.spans : [];
+// The straight strips of a deck or belt, or the underside of a silo, for collisions and shadows.
+export const strips = s => s.kind === 'deck' ? [s] : s.spans ?? [];
 
 // Height of a deck's surface at a point, or -Infinity if the point is not over it.
 export function deckAt(d, x, z) {

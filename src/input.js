@@ -31,6 +31,7 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
     if (e.key === 'b' && !e.repeat && !e.ctrlKey && !e.metaKey) fitBlade(BLADES[(BLADES.indexOf(dozer.bladeId) + 1) % BLADES.length]);
     if (e.key === 'q' && !e.repeat && !e.ctrlKey && !e.metaKey) { if (dozer.spec.angle) dozer.swing(); else say('Only the angled blade swings. Press B to change blade.'); }
     if (e.key === 't' && !e.repeat && !e.ctrlKey && !e.metaKey) $('flip').click();
+    if (e.key === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey && sim.silos.length) $('gate').click();
     if (e.key === 'c' && !e.ctrlKey && !e.metaKey) overview();
     const t = { 1: 'dig', 2: 'dump', 3: 'water', 4: 'look' }[e.key];
     if (t) setTool(t);
@@ -68,6 +69,10 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
   function fitBlade(id) { pushUndo(); dozer.fit(id); $('blade-type').value = id; say(FEEL.blades[id].hint); }
   $('blade-type').onchange = () => { fitBlade($('blade-type').value); $('blade-type').blur(); };
   $('flip').onclick = () => { pushUndo(); dozer.flip(); };
+  $('gate').onclick = () => {
+    if (!sim.silos.some(o => o.held > 0)) return say('The silo is empty. Push dirt onto the grate to fill it.');
+    pushUndo(); sim.gate(); $('gate').blur();
+  };
   $('reset').onclick = () => { pushUndo(); openMap(map); };
 
   const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));

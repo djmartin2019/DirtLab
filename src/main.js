@@ -19,13 +19,19 @@ function start() {
   const view = createView(canvas, sim, dozer), input = createInput(canvas, sim, dozer, view, say, map);
   createPanel(document.querySelector('main'), sim, dozer, input.rates);
 
-  let then = performance.now(), debt = 0, frame = 0, flooded = false, tipped = false;
+  let then = performance.now(), debt = 0, frame = 0, flooded = false, tipped = false, full = false, open = false;
   function books() {
     const s = sim.soil();
     $('bucket').textContent = s.bucket.toFixed(1) + ' m³';
     $('air').textContent = s.air.toFixed(1) + ' m³';
     $('blade').textContent = s.blade.toFixed(1) + ' m³';
     $('machines').textContent = s.machines.toFixed(1) + ' m³'; $('machines').parentNode.hidden = !sim.machines.length;
+    const o = sim.silos[0], label = o?.open ? 'Shut silo' : 'Open silo';
+    $('gate').hidden = !o; if ($('gate').textContent !== label) $('gate').textContent = label;
+    const nowFull = !!o && o.held > o.silo.capacity - 0.2;
+    if (nowFull && !full) say('The silo is full. Press G to drop it into the gap.');
+    if (open && o && !o.open && o.held < 0.2) say('Now level it with the blade and drive across. The tracks pack it down.');
+    full = nowFull; open = !!o?.open;
     $('soil').textContent = Math.round(s.ground).toLocaleString('en-US') + ' m³';
     $('drift').textContent = Math.abs(sim.soilDrift()).toFixed(3);
     if (!flooded && input.map.id === 'yard' && sim.water[Math.round(PIT.z / C) * N + Math.round(PIT.x / C)] > 0.15) {

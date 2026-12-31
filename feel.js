@@ -31,6 +31,7 @@ export const FEEL = {
   },
   // Conveyors. speed: m/s. rate: most soil it lifts, m3/s. hopper: m3 it holds under the grate before soil backs up.
   belt: { speed: 2, rate: 0.4, hopper: 5 },
+  silo: { rate: 7 },   // m3/s through an open gate
   // Dozer. Metres, kilograms, newtons, seconds.
   dozer: {
     start: { x: 16, z: 46, heading: 0 },

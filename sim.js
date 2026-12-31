@@ -1,7 +1,7 @@
 // Dirt and water simulation. No rendering, no DOM: runs the same in a page or in Node.
 // Each cell is a column: rock (fixed) + packed soil + loose soil + water, all in metres.
 import { FEEL } from './feel.js';
-import { onGrate } from './structures.js';
+import { onGrate, inSilo } from './structures.js';
 
 // N, C, AREA and DT are exported as copies at the end of this file. Exporting them
 // directly makes the inner loops about a quarter slower in V8.
@@ -32,6 +32,7 @@ export class Sim {
     this.parcels = [];    // soil in the air: {x,y,z,vx,vz,vy,vol}
     this.structures = []; // decks and posts, from structures.js. Soil ignores decks and posts. Change with install()
     this.machines = [];   // one per belt: { belt, held: m3 in the hopper, slots: m3 on each stretch of belt, phase, stuck }
+    this.silos = [];      // one per silo: { silo, held: m3, open: gate }
     this.springs = [];    // places water keeps coming from: {x, z, r, rate: m3/s, left: m3}
     this.awake = true;
     this.ticks = 0;
@@ -46,6 +47,7 @@ export class Sim {
   install(structures) {
     this.structures = structures;
     this.machines = structures.filter(p => p.kind === 'belt').map(belt => ({ belt, held: 0, slots: Array(Math.round(belt.length / SLOT)).fill(0), phase: 0, stuck: false }));
+    this.silos = structures.filter(p => p.kind === 'silo').map(silo => ({ silo, held: 0, open: false }));
   }
   // Change a feel setting while running. Settings are not part of save(), so undo keeps them.
   setTune(name, value) {
@@ -79,6 +81,7 @@ export class Sim {
     s *= AREA;
     const blade = this.blade.load; let machines = 0;
     for (const m of this.machines) { machines += m.held; for (const v of m.slots) machines += v; }
+    for (const o of this.silos) machines += o.held;
     return { ground: s, bucket: this.bucket, air, blade, machines, total: s + this.bucket + air + blade + machines };
   }
   waterVolume() { let s = 0; for (let i = 0; i < N * N; i++) s += this.water[i]; return s * AREA; }
@@ -244,7 +247,19 @@ export class Sim {
     }
   }
 
-  runMachines() { for (const m of this.machines) { this.swallow(m); this.carry(m); } }
+  runMachines() {
+    for (const m of this.machines) { this.swallow(m); this.carry(m); }
+    for (const o of this.silos) if (o.open) this.release(o);
+  }
+  // Open or shut the silo gates. A gate shuts itself once its silo is empty.
+  gate(open = !this.silos.some(o => o.open)) { for (const o of this.silos) o.open = open && o.held > 0; }
+  release(o) {
+    const { x, z, l, w, bottom } = o.silo;
+    if (this.heightAt(x, z) > bottom - 0.3) return; // heaped up to the gate
+    const v = Math.min(o.held, FEEL.silo.rate * DT);
+    o.held -= v; if (o.held <= 0) o.open = false;
+    for (let n = 0; n < 4; n++) this.parcels.push({ x: x + (this.rand() - 0.5) * l * 0.5, z: z + (this.rand() - 0.5) * w * 0.7, y: bottom - this.rand() * 0.2, vy: -1, vol: v / 4 });
+  }
   // Soil on the grate, or on a blade above it, falls into the hopper until that is full.
   swallow(m) {
     const g = m.belt.grate, b = this.blade;
@@ -263,17 +278,19 @@ export class Sim {
       m.held += (l + p) * AREA; room -= (l + p) * AREA;
     }
   }
-  // Move the belt. Every SLOT metres the last load drops off and a new one gets on. It stops if soil has piled up to its end.
+  // Move the belt. Every SLOT metres the last load drops off and a new one gets on. It stops if the silo there is full, or if soil has piled up to its end.
   carry(m) {
     const [x, y, z] = m.belt.path[m.belt.path.length - 1];
-    m.stuck = this.heightAt(x, z) > y - 0.5;
+    const into = this.silos.find(o => inSilo(o.silo, x, z));
+    m.stuck = into ? into.held + m.slots[m.slots.length - 1] > into.silo.capacity : this.heightAt(x, z) > y - 0.5;
     if (m.stuck) return;
     m.phase += FEEL.belt.speed * DT / SLOT;
     if (m.phase < 1) return;
     m.phase -= 1;
     const out = m.slots.pop(), on = Math.min(m.held, FEEL.belt.rate * SLOT / FEEL.belt.speed);
     m.held -= on; m.slots.unshift(on);
-    if (out > 0) for (let n = 0; n < 4; n++) this.parcels.push({ x: x + (this.rand() - 0.5) * 0.9, z: z + (this.rand() - 0.5) * 0.9, y: y - this.rand() * 0.3, vy: 0, vol: out / 4 });
+    if (into) into.held += out;
+    else if (out > 0) for (let n = 0; n < 4; n++) this.parcels.push({ x: x + (this.rand() - 0.5) * 0.9, z: z + (this.rand() - 0.5) * 0.9, y: y - this.rand() * 0.3, vy: 0, vol: out / 4 });
   }
 
   pour(x, z, r, depth) {
@@ -393,7 +410,7 @@ export class Sim {
   step() {
     this.ticks++;
     if (this.blade.down && this.blade.load > 0) this.spill();
-    if (this.machines.length) this.runMachines();
+    if (this.machines.length || this.silos.length) this.runMachines();
     if (this.parcels.length) this.fall();
     if (this.awake) this.awake = this.slump(this.ticks & 1) > 1e-5;
     if (this.springs.length) this.runSprings();
@@ -406,7 +423,7 @@ export class Sim {
     for (const k of SAVED_VALUES) c[k] = this[k];
     c.parcels = this.parcels.map(p => ({ ...p }));
     c.blade = { ...this.blade }; c.springs = this.springs.map(p => ({ ...p })); c.structures = this.structures;
-    c.machines = this.machines.map(m => ({ ...m, slots: m.slots.slice() }));
+    c.machines = this.machines.map(m => ({ ...m, slots: m.slots.slice() })); c.silos = this.silos.map(o => ({ ...o }));
     return c;
   }
   load(c) {
@@ -414,6 +431,7 @@ export class Sim {
     for (const k of SAVED_VALUES) this[k] = c[k];
     this.parcels = c.parcels.map(p => ({ ...p }));
     this.blade = { ...c.blade }; this.springs = c.springs.map(p => ({ ...p })); this.structures = c.structures;
+    this.silos = c.silos.map(o => ({ ...o }));
     this.machines = c.machines.map(m => ({ ...m, slots: m.slots.slice() }));
   }
 }

@@ -27,7 +27,7 @@ h1{margin:0;font:700 34px/1.05 "Barlow Condensed",sans-serif}
 #ledger span{display:block;line-height:1.15}
 #ledger span[hidden]{display:none}
 #ledger b{display:block;font:700 23px/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
-@media (max-width:480px){#ledger{font-size:11px;gap:4px}#ledger b{font-size:14px;white-space:nowrap}}
+@media (max-width:480px){#ledger{font-size:11px;gap:4px}#ledger b{font-size:14px;white-space:nowrap}#panel>div:last-child{flex-wrap:wrap}#panel>div:last-child label{flex-basis:100%}#panel>div:last-child button{flex:1;font-size:16px}}
 button{font:600 17px/1 Barlow,sans-serif;min-height:46px;border:2px solid #17150f;border-radius:6px;background:transparent;color:inherit;padding:0 10px;cursor:pointer}
 #tools button{flex:1}
 button[aria-pressed=true]{background:#17150f;color:#ffc414}
@@ -44,14 +44,14 @@ main .lil-gui input{height:var(--widget-height)}
 <body>
 <main>
   <canvas id="view" aria-label="3D block of land you can dig, dump soil on and pour water over"></canvas>
-  <header><h1>Dirt lab</h1><div id="picks"><select id="map" aria-label="Map"></select><select id="blade-type" aria-label="Dozer blade"></select></div><p id="hint"></p><p id="keys">Dozer: <b>W A S D</b> drive, <b>F</b> blade down, <b>R</b> blade up, <b>B</b> change blade, <b>Q</b> swing it, <b>T</b> flip upright, <b>C</b> overview</p></header>
+  <header><h1>Dirt lab</h1><div id="picks"><select id="map" aria-label="Map"></select><select id="blade-type" aria-label="Dozer blade"></select></div><p id="hint"></p><p id="keys">Dozer: <b>W A S D</b> drive, <b>F</b> blade down, <b>R</b> blade up, <b>B</b> change blade, <b>Q</b> swing it, <b>T</b> flip upright, <b>G</b> silo gate, <b>C</b> overview</p></header>
 </main>
 <section id="panel" aria-label="Controls">
   <div id="ledger">
     <span><b id="bucket">0.0 m³</b>in bucket</span>
     <span><b id="air">0.0 m³</b>in the air</span>
     <span><b id="blade">0.0 m³</b>on blade</span>
-    <span><b id="machines">0.0 m³</b>on belts</span>
+    <span><b id="machines">0.0 m³</b>in machines</span>
     <span><b id="soil">0 m³</b>in ground</span>
     <span><b id="drift">0.000</b>m³ lost</span>
   </div>
@@ -62,6 +62,7 @@ main .lil-gui input{height:var(--widget-height)}
     <button id="t-look" data-t="look" aria-pressed="false">Look</button>
   </div>
   <div><label for="size">Size<input id="size" type="range" min="0.8" max="4" step="0.1" value="1.8"></label>
+    <button id="gate" hidden title="Open or shut the silo gate">Open silo</button>
     <button id="flip" title="Put the dozer back on its tracks">Flip</button>
     <button id="undo" disabled>Undo</button><button id="reset">Reset</button></div>
 </section>

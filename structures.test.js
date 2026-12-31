@@ -24,7 +24,7 @@ const BACK = -Math.PI / 2;
 
 test('works: up the ramp, over the bridge, round by the terrace and under the bridge again', () => {
   const [s, d] = put(46, 60, BACK);
-  const [ramp, over, terrace, , road, under] = go(s, d, [[46, 48], [46, 32.5], [46, 12], [8, 10], [12, 32.5], [46, 32.5]]);
+  const [ramp, over, terrace, , road, , , under] = go(s, d, [[46, 48], [46, 32.5], [46, 12], [8, 10], [12, 32.5], [22, 26.5], [38, 26.5], [46, 32.5]]); // past the gap
   near(ramp, 5.8, 0.4, 'half way up the ramp'); near(over, 7.6, 0.1, 'on the bridge'); near(terrace, 7.6, 0.3, 'terrace');
   near(road, 4, 0.2, 'road'); near(under, 4, 0.1, 'under the bridge');
   go(s, d, [[58, 32.5]]);
