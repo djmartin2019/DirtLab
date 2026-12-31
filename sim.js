@@ -32,9 +32,9 @@ export class Sim {
     this.awake = true;
     this.ticks = 0;
     this.seed = 1;
-    const { width, height, fill } = FEEL.blade;
     // x, z: centre of the cutting edge. heading: radians, 0 is +x. edge: height of the cutting edge.
-    this.blade = { down: false, x: 0, z: 0, heading: 0, edge: 0, load: 0, travel: 0, back: 0, width, height, capacity: width * height * height * fill };
+    this.blade = { down: false, x: 0, z: 0, heading: 0, edge: 0, load: 0, travel: 0, back: 0 };
+    this.fitBlade(FEEL.blades.straight);
     this.tune = {};
     for (const k in FEEL.sim) this.setTune(k, FEEL.sim[k]);
   }
@@ -108,6 +108,10 @@ export class Sim {
     return v;
   }
   // ---------- blade: a level edge that takes the soil above it as it moves forward
+  // Change its size. Lift it first, so that it is empty.
+  fitBlade({ width, height, fill, spillGap }) {
+    Object.assign(this.blade, { width, height, fill, spillGap, capacity: width * height * height * fill, cast: 0 }); // cast: end that all spill goes to, -1 left, 1 right, 0 both
+  }
   lowerBlade(x, z, heading, edge) { Object.assign(this.blade, { down: true, x, z, heading, edge, travel: 0, back: 0 }); }
   liftBlade() { this.blade.down = false; this.leaveLoad(); }
   // Set the load down in front as the wedge it was, `ahead` metres from the edge.
@@ -121,7 +125,7 @@ export class Sim {
     }
   }
   // How far the load reaches in front of the blade.
-  loadLength() { const b = this.blade; return Math.max(C * 1.5, 2 * FEEL.blade.fill * b.height * Math.sqrt(b.load / b.capacity)); }
+  loadLength() { const b = this.blade; return Math.max(C * 1.5, 2 * b.fill * b.height * Math.sqrt(b.load / b.capacity)); }
   // Put soil on the ground at a point given in the blade's own directions.
   heap(ahead, side, volume) {
     const b = this.blade, cos = Math.cos(b.heading), sin = Math.sin(b.heading);
@@ -201,7 +205,7 @@ export class Sim {
       b.load += (l + p) * AREA;
     });
     const over = b.load - b.capacity;
-    if (over > 0) { b.load = b.capacity; for (const s of [-1, 1]) this.heap(0, s * (b.width / 2 + FEEL.blade.spillGap), over / 2); }
+    if (over > 0) { b.load = b.capacity; for (const s of b.cast ? [b.cast] : [-1, 1]) this.heap(0, s * (b.width / 2 + b.spillGap), b.cast ? over : over / 2); }
   }
 
   // The load rests on the ground in front of the blade. Where that ground is lower than the edge, soil falls

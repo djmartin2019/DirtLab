@@ -33,13 +33,25 @@ export function createMachine(scene, sim, dozer) {
   box(body, YELLOW, [-0.35, 1.62, 0], [1.25, 0.1, inner * 0.95]);      // roof
   box(body, DARK, [-1.2, 0.45, 0], [0.35, 0.5, inner * 0.8]);          // rear block
 
-  // ---------- blade, with the soil it carries drawn as a wedge in front
-  const { width, height, fill } = FEEL.blade;
+  // ---------- blades, only the fitted one showing, with the soil it carries drawn as a wedge in front
   const blade = new THREE.Group(); scene.add(blade);
-  box(blade, YELLOW, [-0.07, height * 0.575, 0], [0.14, height * 0.85, width]);
-  box(blade, STEEL, [-0.07, height * 0.075, 0], [0.18, height * 0.15, width]);
-  const slope = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(2 * fill, 0), new THREE.Vector2(0, 1)]);
-  const carried = part(blade, new THREE.ExtrudeGeometry(slope, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5), SOIL);
+  const fitted = {};
+  for (const [id, { width, height, fill }] of Object.entries(FEEL.blades)) {
+    const g = fitted[id] = new THREE.Group(); blade.add(g);
+    const wing = id === 'u' ? 0.6 : 0, flat = width - wing * 2; // the U-blade's ends turn forward
+    const plate = (parent, w) => {
+      box(parent, YELLOW, [-0.07, height * 0.575, 0], [0.14, height * 0.85, w]);
+      box(parent, STEEL, [-0.07, height * 0.075, 0], [0.18, height * 0.15, w]);
+    };
+    plate(g, flat);
+    if (wing) for (const side of [-1, 1]) {
+      const end = new THREE.Group(); g.add(end); plate(end, wing * 1.15);
+      end.position.set(wing * 0.27, 0, side * (flat / 2 + wing / 2)); end.rotation.y = side * 0.5;
+    }
+    if (id === 'trench') for (const z of [-0.3, 0, 0.3]) box(g, STEEL, [0.08, 0.06, z], [0.3, 0.1, 0.1]); // teeth
+    const slope = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(2 * fill, 0), new THREE.Vector2(0, 1)]);
+    g.carried = part(g, new THREE.ExtrudeGeometry(slope, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5), SOIL);
+  }
 
   // ---------- push arms, stretched each frame from the track frames to the blade
   const arms = [-1, 1].map(side => {
@@ -72,12 +84,13 @@ export function createMachine(scene, sim, dozer) {
     for (const l of links) setLink(l, rolled[l.side]);
 
     blade.position.set(b.x, b.edge, b.z); blade.rotation.y = -b.heading;
-    const h = height * Math.sqrt(b.load / b.capacity); // the wedge's volume is the load
-    carried.visible = h > 0.02; carried.scale.set(h || 1, h || 1, width);
+    for (const id in fitted) fitted[id].visible = id === dozer.bladeId;
+    const { carried } = fitted[dozer.bladeId], h = b.height * Math.sqrt(b.load / b.capacity); // the wedge's volume is the load
+    carried.visible = h > 0.02; carried.scale.set(h || 1, h || 1, b.width);
 
     body.updateMatrixWorld(); blade.updateMatrixWorld();
     for (const { m, side } of arms) {
-      blade.localToWorld(target.set(-0.1, height * 0.3, m.position.z)); // straight ahead of its own pivot
+      blade.localToWorld(target.set(-0.1, b.height * 0.3, side * Math.min(Math.abs(m.position.z), b.width / 2 - 0.1))); // straight ahead, or in to a narrow blade
       m.lookAt(target);
       m.scale.z = body.localToWorld(from.copy(m.position)).distanceTo(target);
     }

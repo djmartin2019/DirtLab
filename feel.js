@@ -10,12 +10,24 @@ export const FEEL = {
   firmDeg: 45,         // steepest slope loose soil can hold once tracks have pressed it, degrees
   // Metres per tick at the centre of the brush (dump: m3 per tick, per m2 of brush radius squared).
   brush: { dig: 0.05, dump: 0.05, pour: 0.03 },
-  // Dozer blade, metres. A full blade holds a wedge: width x height^2 x fill, in m3.
+  // The blades you can fit, metres. A full one holds a wedge: width x height^2 x fill, in m3.
+  // deep: lowest the edge goes, against the bottom of the tracks. ahead: edge ahead of the dozer's centre.
+  // drag: how hard its load pulls, against the straight blade. spillGap: how far past the end spilled soil lands.
+  // angle: radians it is slanted, which sends all the spill to the trailing end.
+  blades: {
+    straight: { name: 'Straight blade', hint: 'Straight blade: the all-rounder. Cuts, carries and levels.',
+      width: 3, height: 1, fill: 0.75, deep: -0.4, ahead: 2.2, drag: 1, spillGap: 0.5, angle: 0 },
+    u: { name: 'U-blade', hint: 'U-blade: moves big loads of loose dirt. It cannot dig deep.',
+      width: 3.6, height: 1.2, fill: 0.8, deep: -0.15, ahead: 2.2, drag: 0.65, spillGap: 0.5, angle: 0 },
+    angled: { name: 'Angled blade', hint: 'Angled blade: throws dirt to one side, for roads and hillsides. Q swings it over.',
+      width: 3.4, height: 0.8, fill: 0.5, deep: -0.3, ahead: 2.6, drag: 1, spillGap: 0.9, angle: 0.45 },
+    trench: { name: 'Trencher', hint: 'Trencher: cuts a narrow ditch between the tracks. Good for leading water.',
+      width: 1.2, height: 1, fill: 0.75, deep: -0.7, ahead: 2.2, drag: 1.6, spillGap: 1.2, angle: 0 },
+  },
   blade: {
-    width: 3, height: 1, fill: 0.75,
-    spillGap: 0.5,     // how far past each end spilled soil lands
     fallRate: 3,       // m3/s off the front, over a drop
     letGo: 0.05,       // metres of reversing before the load is left behind
+    swingRate: 1,      // radians per second, for the angled blade
   },
   // Dozer. Metres, kilograms, newtons, seconds.
   dozer: {
@@ -32,9 +44,8 @@ export const FEEL = {
     squeeze: 0.2,      // share of that pushed out sideways, which makes the ruts
     mass: 9000,
     length: 3, gauge: 2, trackWidth: 0.5, ride: 0.7, // ride: centre of mass above the bottom of the tracks
-    bladeAhead: 2.2,   // cutting edge ahead of the centre
     bladeRate: 0.5,    // m/s, raising and lowering
-    bladeUp: 0.8, bladeCarry: 0.25, bladeDeep: -0.4, // edge height against the tracks: raised, where it drops its load, deepest
+    bladeUp: 0.8, bladeCarry: 0.25, // edge height against the tracks: raised, and where it drops its load
   },
   camera: {
     start: { x: 31, y: 3, z: 31, yaw: 0.35, pitch: 0.78, dist: 62 },

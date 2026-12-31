@@ -39,6 +39,8 @@ export class Dozer {
     // Corners of the roof, hood and rear. They only rub, and only matter once it has rolled over.
     this.hull = [];
     for (const [x, y, z] of [[-0.97, 1.67, 0.7], [0.27, 1.67, 0.7], [1.45, 1, 0.55], [-1.37, 0.7, 0.6]]) for (const side of [-1, 1]) this.hull.push({ x, y, z: z * side, rubs: true });
+    this.bladeId = 'straight';
+    this.side = 1;   // which way the angled blade throws: 1 right, -1 left
     this.place(at);
   }
   get body() { return this.world.getRigidBody(this.handle); }
@@ -52,12 +54,20 @@ export class Dozer {
     b.setRotation({ x: 0, y: Math.sin(-heading / 2), z: 0, w: Math.cos(heading / 2) }, true);
     b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.heading = heading;
-    this.lift = this.tune.bladeUp; // cutting edge above the bottom of the tracks, metres
+    this.lift = this.tune.bladeUp; // cutting edge above the bottom of the tracks, metres. fit() raises it too
     this.creep = 0;                // metres rolled since the parking brake took hold
     this.hold = 0;                 // height the edge keeps while the blade is down
-    this.sim.liftBlade();
+    this.fit(this.bladeId);
+  }
+  // Fit a blade by its name in FEEL.blades. Whatever the old one carried is left in front.
+  fit(id) {
+    this.sim.liftBlade(); this.bladeId = id; this.sim.fitBlade(this.spec);
+    this.slant = this.spec.angle * this.side; // current angle against the dozer, radians
+    this.lift = this.tune.bladeUp;
     this.moveBlade(0);
   }
+  get spec() { return FEEL.blades[this.bladeId]; }
+  swing() { if (this.spec.angle) this.side = -this.side; }
 
   // Back on its tracks where it is, facing the same way. The load drops, as when the blade lifts.
   flip() {
@@ -119,7 +129,7 @@ export class Dozer {
       b.addTorque({ x: a.x * k - ang.x * c, y: 0, z: a.z * k - ang.z * c }, true);
     }
     // Soil on the blade pushes back in proportion to its volume. It only resists, so it fades out at a standstill.
-    const drag = t.loadDrag * this.sim.blade.load * clamp(dot(lin, fwd) / 0.2, 0, 1);
+    const drag = t.loadDrag * this.spec.drag * this.sim.blade.load * clamp(dot(lin, fwd) / 0.2, 0, 1);
     if (drag > 0) b.addForce({ x: -fwd.x * drag, y: -fwd.y * drag, z: -fwd.z * drag }, true);
   }
   normal(x, z) {
@@ -134,23 +144,27 @@ export class Dozer {
     const t = this.tune, sim = this.sim, q = this.body.rotation(), at = this.body.translation(), f = this.forward();
     const turned = Math.atan2(f.z, f.x) - this.heading;
     this.heading += Math.atan2(Math.sin(turned), Math.cos(turned)); // never jumps by a full turn
-    const r = rotate(q, { x: t.bladeAhead, y: -t.ride, z: 0 }), x = at.x + r.x, z = at.z + r.z, base = at.y + r.y;
-    const move = lever * t.bladeRate * DT;
+    const r = rotate(q, { x: this.spec.ahead, y: -t.ride, z: 0 }), x = at.x + r.x, z = at.z + r.z, base = at.y + r.y;
+    const move = lever * t.bladeRate * DT, turnBy = FEEL.blade.swingRate * DT;
+    this.slant += clamp(this.spec.angle * this.side - this.slant, -turnBy, turnBy);
+    sim.blade.cast = Math.sign(this.slant);
+    const heading = this.heading + this.slant;
     if (sim.blade.down) {
-      this.hold = clamp(this.hold + move, base + t.bladeDeep, base + t.bladeCarry);
+      this.hold = clamp(this.hold + move, base + this.spec.deep, base + t.bladeCarry);
       this.lift = this.hold - base;
       if (lever > 0 && this.lift >= t.bladeCarry - 1e-9) sim.liftBlade();
     } else {
       this.lift = clamp(this.lift + move, t.bladeCarry, t.bladeUp);
-      if (lever < 0 && this.lift <= t.bladeCarry) { this.hold = base + this.lift; sim.lowerBlade(x, z, this.heading, this.hold); }
+      if (lever < 0 && this.lift <= t.bladeCarry) { this.hold = base + this.lift; sim.lowerBlade(x, z, heading, this.hold); }
     }
-    sim.moveBlade(x, z, this.heading, base + this.lift);
+    sim.moveBlade(x, z, heading, base + this.lift);
   }
 
-  save() { return { world: this.world.takeSnapshot(), heading: this.heading, lift: this.lift, hold: this.hold, creep: this.creep }; }
+  save() { return { world: this.world.takeSnapshot(), heading: this.heading, lift: this.lift, hold: this.hold, creep: this.creep, bladeId: this.bladeId, side: this.side, slant: this.slant }; }
   // Load the sim first: the blade itself is part of the sim.
   load(c) {
     this.world.free(); this.world = RAPIER.World.restoreSnapshot(c.world); this.world.timestep = DT;
     this.heading = c.heading; this.lift = c.lift; this.hold = c.hold; this.creep = c.creep;
+    this.bladeId = c.bladeId; this.side = c.side; this.slant = c.slant;
   }
 }

@@ -28,6 +28,8 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
       if (/Key[WASD]/.test(e.code) && !following) { following = true; settling = true; }
       held.add(e.code);
     }
+    if (e.key === 'b' && !e.repeat && !e.ctrlKey && !e.metaKey) fitBlade(BLADES[(BLADES.indexOf(dozer.bladeId) + 1) % BLADES.length]);
+    if (e.key === 'q' && !e.repeat && !e.ctrlKey && !e.metaKey) { if (dozer.spec.angle) dozer.swing(); else say('Only the angled blade swings. Press B to change blade.'); }
     if (e.key === 't' && !e.repeat && !e.ctrlKey && !e.metaKey) $('flip').click();
     if (e.key === 'c' && !e.ctrlKey && !e.metaKey) overview();
     const t = { 1: 'dig', 2: 'dump', 3: 'water', 4: 'look' }[e.key];
@@ -36,6 +38,7 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
   });
 
   let map = firstMap;
+  const BLADES = Object.keys(FEEL.blades);
   const save = () => ({ sim: sim.save(), dozer: dozer.save(), map });
   // ---------- driving
   const held = new Set();
@@ -53,13 +56,17 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
   }
 
   const pushUndo = () => { undo.push(save()); if (undo.length > 8) undo.shift(); $('undo').disabled = false; };
-  $('undo').onclick = () => { if (undo.length) { const u = undo.pop(); sim.load(u.sim); dozer.load(u.dozer); if (u.map !== map) { showMap(u.map); overview(); } } $('undo').disabled = !undo.length; };
+  $('undo').onclick = () => { if (undo.length) { const u = undo.pop(); sim.load(u.sim); dozer.load(u.dozer); $('blade-type').value = dozer.bladeId; if (u.map !== map) { showMap(u.map); overview(); } } $('undo').disabled = !undo.length; };
   // ---------- maps. Changing map can be undone like anything else.
   for (const m of SCENARIOS) $('map').add(new Option(m.name, m.id));
   function showMap(m) { map = m; $('map').value = m.id; history.replaceState(null, '', '#' + m.id); say(m.hint); } // the address remembers it
   function openMap(m) { sim.load(m.build().save()); dozer.place(m.start); overview(); showMap(m); }
   $('map').onchange = () => { pushUndo(); openMap(SCENARIOS.find(m => m.id === $('map').value)); $('map').blur(); };
   showMap(map);
+  // ---------- blades
+  for (const id of BLADES) $('blade-type').add(new Option(FEEL.blades[id].name, id));
+  function fitBlade(id) { pushUndo(); dozer.fit(id); $('blade-type').value = id; say(FEEL.blades[id].hint); }
+  $('blade-type').onchange = () => { fitBlade($('blade-type').value); $('blade-type').blur(); };
   $('flip').onclick = () => { pushUndo(); dozer.flip(); };
   $('reset').onclick = () => { pushUndo(); openMap(map); };
 

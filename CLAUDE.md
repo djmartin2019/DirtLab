@@ -20,7 +20,7 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 - `feel.js`: every feel value and slider range. Plain data.
 - `src/`: rendering (`view.js`, `shaders.js`, and `machine.js` for the dozer model), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `pour`, `setTune`, `save` and `load`. It never writes to the arrays.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `vehicle.test.js`, `scenarios.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `vehicle.test.js`, `scenarios.test.js`, `blades.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -35,6 +35,7 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 - Loose soil slides above 34 degrees by default. Packed soil crumbles into loose above about 65 degrees.
 - Water uses virtual pipes: flux between neighbours follows the difference in surface height, limited to what the cell holds.
 - The blade is a level edge with a position and heading. Moving forward, it takes all soil above the edge. Past capacity it spills off both ends, and lifting it or backing up leaves the load in front. Where the ground ahead is lower than the edge, the load falls out until it is level.
+- Blades are entries in `FEEL.blades`: size, how deep they reach, how hard they pull. The angled blade sends all its spill to its trailing end. Changing blade leaves the load on the ground. The physics treats every blade as a flat edge: the U-blade's wings are only drawn.
 - The dozer rides on points along its tracks that read the ground height and push back like springs. The soil is not a Rapier collider. Load on the blade drags in proportion to its volume.
 - Tracks turn loose soil into packed soil by distance rolled, and squeeze some out sideways as ruts. Track marks (`tread`) let loose soil hold 45 degrees until it is disturbed. Packing keeps volume: packed soil is firmer, not denser. Blade cuts and digging loosen it again.
 - While the blade is down it holds its height above sea level, not above the tracks. Otherwise every dip drives it deeper.
