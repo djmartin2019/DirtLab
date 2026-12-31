@@ -1,0 +1,57 @@
+// Every value that decides how the lab feels. Edit here, or try values in the page's
+// tuning panel first and then copy the ones you like into this file.
+export const FEEL = {
+  // Starting settings for the simulation. Each Sim keeps its own copy: see Sim.setTune().
+  sim: {
+    reposeDeg: 34,     // steepest slope loose soil can hold, degrees
+    slumpRate: 0.22,   // share of the excess moved per pair of columns, per pass
+    waterDamp: 0.996,  // share of the water flow kept each tick
+  },
+  // Metres per tick at the centre of the brush (dump: m3 per tick, per m2 of brush radius squared).
+  brush: { dig: 0.05, dump: 0.05, pour: 0.03 },
+  // Dozer blade, metres. A full blade holds a wedge: width x height^2 x fill, in m3.
+  blade: {
+    width: 3, height: 1, fill: 0.75,
+    spillGap: 0.5,     // how far past each end spilled soil lands
+    fallRate: 3,       // m3/s off the front, over a drop
+    letGo: 0.05,       // metres of reversing before the load is left behind
+  },
+  // Dozer. Metres, kilograms, newtons, seconds.
+  dozer: {
+    start: { x: 16, z: 46, heading: 0 },
+    speed: 2.5,        // top speed, m/s
+    turnRate: 0.8,     // radians per second
+    loadDrag: 24000,   // N of resistance per m3 on the blade
+    engine: 40000,     // N per m/s below the asked speed. Lower means load and hills slow it more
+    brake: 400000,     // the same, with no key held
+    sideGrip: 200000,  // N per m/s of sideways slip
+    friction: 0.9,
+    antiTip: 600000,   // N m of help back toward level, growing past 45 degrees of tilt. 0 turns it off
+    mass: 9000,
+    length: 3, gauge: 2, trackWidth: 0.5, ride: 0.7, // ride: centre of mass above the bottom of the tracks
+    bladeAhead: 2.2,   // cutting edge ahead of the centre
+    bladeRate: 0.5,    // m/s, raising and lowering
+    bladeUp: 0.8, bladeCarry: 0.25, bladeDeep: -0.4, // edge height against the tracks: raised, where it drops its load, deepest
+  },
+  camera: {
+    start: { x: 31, y: 3, z: 31, yaw: 0.35, pitch: 0.78, dist: 62 },
+    halfFov: 0.42,     // radians, vertical
+    pitch: [0.2, 1.45],
+    dist: [14, 110],
+    yawPerPixel: 0.006,
+    pitchPerPixel: 0.005,
+    zoomPerWheel: 0.001,
+    follow: { dist: 24, pitch: 0.5, height: 1, move: 5, turn: 1.6 }, // behind the dozer. move, turn: how fast it catches up, per second
+  },
+};
+
+// Slider limits: [min, max, step]. Above 0.5 the slump rate overshoots and piles can oscillate.
+export const RANGES = {
+  dig: [0.01, 0.15, 0.005],
+  reposeDeg: [15, 45, 1],
+  slumpRate: [0.02, 0.45, 0.01],
+  waterDamp: [0.95, 1, 0.001],
+  speed: [1, 6, 0.1],
+  turnRate: [0.2, 2, 0.05],
+  loadDrag: [0, 40000, 1000],
+};

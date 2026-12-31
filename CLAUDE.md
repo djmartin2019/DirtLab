@@ -1,0 +1,62 @@
+# Dirt lab
+
+A browser sandbox where the ground can be dug, moved and flooded. The long-term goal is a construction sim: machines, water, open world. Right now it is an experiment, so favour small steps that can be played.
+
+## The rule that matters most
+
+Soil is conserved. Nothing creates or deletes it.
+
+    ground + bucket + air + blade = starting total, within 1e-6 m3, on every tick
+
+Anything new that holds soil (a truck bed, a hopper) becomes a term in that sum, in `soil()`, in the same change that adds it. Water follows the same rule. Only `pour()` adds water, and it updates the expected total. One exception: `flow()` clamps cells that rounding leaves below zero (about 1e-18) and books the difference.
+
+Never fix a failing reconciliation by loosening the tolerance or by adjusting the starting total. Find where the volume went.
+
+## Architecture
+
+- `sim.js`: all soil and water physics. No DOM, no rendering, no wall-clock time, no `Math.random` (use `sim.rand()`). Anything a later tick depends on must be in `save()`.
+- `vehicle.js`: the dozer, a Rapier rigid body. Same rules as `sim.js`, with its own `save()` and `load()`. Soil stays in `sim.js`, including soil on the blade.
+- `feel.js`: every feel value and slider range. Plain data.
+- `src/`: rendering (`view.js`, `shaders.js`, and `machine.js` for the dozer model), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `pour`, `setTune`, `save` and `load`. It never writes to the arrays.
+- `index.html`: markup and CSS only.
+- `sim.test.js`, `vehicle.test.js`: headless tests. Run with `node --test`.
+- `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
+
+Run the page with `npm run dev`.
+
+If a feature can't be tested without a browser, its logic is probably in the wrong file.
+
+## Model
+
+- 256 x 256 columns, 0.25 m each (a 64 m square). Units are metres, m3 and seconds.
+- Each column holds rock (fixed), packed soil, loose soil and water, in that order from the bottom.
+- `ground` is a cache of rock + packed + loose. Update it with any layer you change.
+- Loose soil slides above 34 degrees by default. Packed soil crumbles into loose above about 65 degrees.
+- Water uses virtual pipes: flux between neighbours follows the difference in surface height, limited to what the cell holds.
+- The blade is a level edge with a position and heading. Moving forward, it takes all soil above the edge. Past capacity it spills off both ends, and lifting it or backing up leaves the load in front. Where the ground ahead is lower than the edge, the load falls out until it is level.
+- The dozer rides on points along its tracks that read the ground height and push back like springs. The soil is not a Rapier collider. Load on the blade drags in proportion to its volume.
+- While the blade is down it holds its height above sea level, not above the tracks. Otherwise every dip drives it deeper.
+- Fixed tick of 1/60 s. Same inputs, same world.
+
+## Known simplifications
+
+- It is a heightmap, so there are no tunnels or overhangs. That was a deliberate trade.
+- Digging does not make soil swell. Real soil gains roughly 10 to 40% in volume when loosened. If this is added, reconcile mass, not volume.
+- Soil on the blade is a number, not a shape. The blade does not hold back water.
+- The blade cuts whole columns, so its lane can sit up to half a cell (0.125 m) off centre. Spilled soil then slides back into the cut more on one side than the other.
+- Past 45 degrees of tilt the dozer gets a push back toward level. That is a game assist, not physics.
+- The dozer ignores water, does not pack or sink into loose soil, and only the blade moves soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.
+- Water does not erode soil or weaken it.
+- The slump pass covers the whole grid whenever anything is moving. Chunks and sleeping regions come later.
+
+## Working agreement
+
+1. One system per session. Write the failing test first.
+2. Run `node --test` before calling anything done.
+3. For visual changes, run the page, take a screenshot and look at it.
+4. David judges feel. Put feel values (rates, sizes, camera) in `feel.js` so they can be tuned by hand. Don't claim something feels good.
+5. Tick budget: 8 ms on a laptop. Report the number when you touch the simulation.
+
+## Not building yet
+
+Multiplayer, an economy, menus, saves to a server, tunnels, GPU simulation, realistic art.

@@ -1,0 +1,49 @@
+// Starts the lab and runs the loop: input, fixed ticks, drawing, and the soil ledger.
+import { yard, N, C, DT, PIT } from '../sim.js';
+import { FEEL } from '../feel.js';
+import { loadPhysics, Dozer } from '../vehicle.js';
+import { createView } from './view.js';
+import { createInput } from './input.js';
+import { createPanel } from './panel.js';
+
+const $ = id => document.getElementById(id);
+const say = text => { $('hint').textContent = text; };
+const canvas = $('view');
+
+if (document.createElement('canvas').getContext('webgl2')) loadPhysics().then(start).catch(e => { say('The lab could not start. See the console.'); throw e; });
+else say('This needs WebGL 2, which this browser has turned off.');
+
+function start() {
+  const sim = yard(), dozer = new Dozer(sim, FEEL.dozer.start);
+  const view = createView(canvas, sim, dozer), input = createInput(canvas, sim, dozer, view, say);
+  createPanel(document.querySelector('main'), sim, dozer, input.rates);
+
+  let then = performance.now(), debt = 0, frame = 0, flooded = false, tipped = false;
+  function books() {
+    const s = sim.soil();
+    $('bucket').textContent = s.bucket.toFixed(1) + ' m³';
+    $('air').textContent = s.air.toFixed(1) + ' m³';
+    $('blade').textContent = s.blade.toFixed(1) + ' m³';
+    $('soil').textContent = Math.round(s.ground).toLocaleString('en-US') + ' m³';
+    $('drift').textContent = Math.abs(sim.soilDrift()).toFixed(3);
+    if (!flooded && sim.water[Math.round(PIT.z / C) * N + Math.round(PIT.x / C)] > 0.15) {
+      flooded = true; say('The pit is filling. Now dump soil in the ditch to dam it.');
+    }
+  }
+  function watchDozer() { // say so once, each time it goes over
+    if (dozer.tipped() && !tipped) say('The dozer is on its side. Press T or Flip.');
+    if (!dozer.tipped() && tipped) say('Back on its tracks.');
+    tipped = dozer.tipped();
+  }
+  function loop(now) {
+    const seconds = Math.min((now - then) / 1000, 0.1); then = now;
+    debt = Math.min(debt + seconds, DT * 3);
+    input.steerCamera(seconds); view.look();
+    while (debt >= DT) { input.act(now); dozer.step(input.driving()); sim.step(); debt -= DT; }
+    view.draw(input.cursor, input.radius());
+    if (frame++ % 6 === 0) { books(); watchDozer(); }
+    requestAnimationFrame(loop);
+  }
+  window.lab = { sim, dozer, cam: view.cam }; // for poking at from the console
+  requestAnimationFrame(loop);
+}
