@@ -13,6 +13,7 @@ const POINTS = 5;       // per track
 const SINK = 0.03;      // metres the springs give under the dozer's own weight
 const BOUNCE = 0.6;     // damping ratio of those springs
 const WALL = 1;         // invisible walls this far inside the map edge
+const STEP = FEEL.blade.bank;      // ground this far above a point on the dozer is a wall beside it, not a slope to climb
 const MAX_DENT = 0.3;   // cap on spring travel, so a sudden bank cannot launch the dozer
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -100,9 +101,21 @@ export class Dozer {
 
   // One tick. drive: 1 forward, -1 back. turn: 1 left, -1 right. blade: 1 up, -1 down.
   step({ drive, turn, blade }) {
+    this.raise(); // the player may have placed or removed something
     this.push(drive, turn);
     this.world.step();
     this.moveBlade(blade);
+  }
+
+  // Way out of a wall a point has gone into: a level direction and how far, or null if it is not in one.
+  // Ground that is high all round is not a wall: that is a hard landing, and the springs deal with it.
+  outOfWall(x, z, y, height) {
+    if (height(x, z) - y < STEP) return null;
+    for (let d = C / 2; d <= 1; d += C / 2) for (let a = 0; a < 16; a++) {
+      const ux = Math.cos(a * Math.PI / 8), uz = Math.sin(a * Math.PI / 8);
+      if (height(x + ux * d, z + uz * d) - y < STEP) return { x: ux, z: uz, d };
+    }
+    return null;
   }
 
   push(drive, turn) {
@@ -112,6 +125,16 @@ export class Dozer {
     const fwd = this.forward(), idle = drive === 0;
     b.resetForces(true); b.resetTorques(true);
     this.onDeck = false;
+    const surface = (x, z) => this.sim.surfaceAt(x, z), firm = (x, z) => this.sim.firmAt(x, z);
+    const shove = (p, r, out) => { // level, at the height of the centre, so a wall turns the dozer but does not tip it
+      const v = lin.x * out.x + lin.z * out.z + ang.y * (r.z * out.x - r.x * out.z), f = Math.max(0, spring * out.d - damping * v);
+      b.addForceAtPoint({ x: out.x * f, y: 0, z: out.z * f }, { x: p.x, y: at.y, z: p.z }, true);
+    };
+    if (this.sim.standing) for (const side of [-0.5, 0.5]) { // where walls stand, the blade cannot cut a tall one, so it stops there
+      const r = rotate(q, { x: this.spec.ahead, y: this.lift - t.ride, z: side * this.spec.width * 0.9 }), p = { x: at.x + r.x, y: at.y + r.y, z: at.z + r.z };
+      const out = this.outOfWall(p.x, p.z, p.y, firm);
+      if (out) shove(p, r, out);
+    }
     // Parked, pull back toward where it stopped. Resisting speed alone would let it creep down slopes.
     const rolling = dot(lin, fwd);
     if (!idle) this.creep = 0; else if (this.creep !== 0 || Math.abs(rolling) < 0.1) this.creep = clamp(this.creep + rolling * DT, -0.1, 0.1);
@@ -120,6 +143,8 @@ export class Dozer {
       const ground = this.sim.surfaceAt(p.x, p.z), held = deckUnder(this.sim.structures, p.x, p.z, p.y), deck = held && held.top > ground;
       const dent = Math.min(MAX_DENT, (deck ? held.top : ground) - p.y);
       if (dent <= 0) continue;
+      const out = !deck && this.outOfWall(p.x, p.z, p.y, surface);
+      if (out) { shove(p, r, out); continue; }
       if (deck && !foot.rubs) this.onDeck = true;
       const n = deck ? held.deck.normal : this.normal(p.x, p.z), spin = cross(ang, r);
       const v = { x: lin.x + spin.x, y: lin.y + spin.y, z: lin.z + spin.z };

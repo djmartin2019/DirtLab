@@ -1,7 +1,7 @@
 // Dirt and water simulation. No rendering, no DOM: runs the same in a page or in Node.
 // Each cell is a column: rock (fixed) + packed soil + loose soil + water, all in metres.
 import { FEEL } from './feel.js';
-import { onGrate, inSilo } from './structures.js';
+import { onGrate, inSilo, beltPoint } from './structures.js';
 
 // N, C, AREA and DT are exported as copies at the end of this file. Exporting them
 // directly makes the inner loops about a quarter slower in V8.
@@ -17,7 +17,7 @@ const SLOT = 0.5;         // metres of conveyor per load
 const FIRM_TAN = Math.tan(FEEL.firmDeg * Math.PI / 180); // loose soil under track marks
 
 // `ground` is saved too: recomputing it can differ from the running value by rounding.
-const SAVED_LAYERS = ['rock', 'packed', 'loose', 'water', 'ground', 'fx', 'fy', 'turf', 'tread'];
+const SAVED_LAYERS = ['rock', 'packed', 'loose', 'water', 'ground', 'fx', 'fy', 'turf', 'tread', 'clay'];
 const SAVED_VALUES = ['bucket', 'soilStart', 'waterStart', 'seed', 'ticks', 'awake'];
 
 export class Sim {
@@ -28,9 +28,13 @@ export class Sim {
     this.fx = f(); this.fy = f(); // water flux to the right and down, m3/s
     this.turf = new Uint8Array(N * N);
     this.tread = new Uint8Array(N * N); // track marks, 0 to 255. Above 64 the soil also holds a steeper slope
+    this.clay = f();      // how much of `packed`, from its bottom up, is clay nobody has dug yet. Never more than packed
+    this.seam = null;     // height of the top of the clay before any digging, per column, for drawing the bands in a wall. Fixed, like rock
+    this.standing = false; // true: firm soil holds at any steepness, so cut walls never crumble. Loose soil still slides
+    this.gems = [];       // diamonds set in the rock: {x, y, z, size}. Fixed: soil only covers or uncovers them
     this.bucket = 0;
     this.parcels = [];    // soil in the air: {x,y,z,vx,vz,vy,vol}
-    this.structures = []; // decks and posts, from structures.js. Soil ignores decks and posts. Change with install()
+    this.structures = []; // decks and posts, from structures.js. Soil ignores decks and posts. Change with install(), build() and demolish()
     this.machines = [];   // one per belt: { belt, held: m3 in the hopper, slots: m3 on each stretch of belt, phase, stuck }
     this.silos = [];      // one per silo: { silo, held: m3, open: gate }
     this.springs = [];    // places water keeps coming from: {x, z, r, rate: m3/s, left: m3}
@@ -46,8 +50,32 @@ export class Sim {
   // Replace the structures. Call it on a new Sim, while its machines are empty.
   install(structures) {
     this.structures = structures;
-    this.machines = structures.filter(p => p.kind === 'belt').map(belt => ({ belt, held: 0, slots: Array(Math.round(belt.length / SLOT)).fill(0), phase: 0, stuck: false }));
-    this.silos = structures.filter(p => p.kind === 'silo').map(silo => ({ silo, held: 0, open: false }));
+    Object.assign(this, this.idle(structures));
+  }
+  // Machines, empty, for the belts and silos in a list, in the same order.
+  idle(structures) {
+    const machines = structures.filter(p => p.kind === 'belt').map(belt => ({ belt, held: 0, slots: Array(Math.round(belt.length / SLOT)).fill(0), phase: 0, stuck: false }));
+    const silos = structures.filter(p => p.kind === 'silo').map(silo => ({ silo, held: 0, open: false }));
+    return { machines, silos };
+  }
+  // Add a placed piece's parts while running. They share a group number, so that demolish() can find them.
+  build(pieces) {
+    const group = 1 + this.structures.reduce((n, p) => Math.max(n, p.group ?? 0), 0), parts = pieces.map(p => ({ ...p, group }));
+    const { machines, silos } = this.idle(parts);
+    this.structures = [...this.structures, ...parts]; this.machines = [...this.machines, ...machines]; this.silos = [...this.silos, ...silos];
+    return group;
+  }
+  // Take a placed piece away. Soil inside it falls out where it was.
+  demolish(group) {
+    const drop = (x, y, z, vol) => { if (vol > 0) this.parcels.push({ x, y, z, vy: 0, vol }); };
+    for (const { belt: b, held, slots } of this.machines) if (b.group === group) {
+      for (let n = 0; n < 6; n++) drop(b.grate.x + (this.rand() - 0.5) * 2, b.grate.y + 0.5 + this.rand(), b.grate.z + (this.rand() - 0.5) * 2, held / 6);
+      slots.forEach((v, i) => { const p = beltPoint(b, (i + 0.5) * b.length / slots.length); drop(p.x, p.y, p.z, v); });
+    }
+    for (const { silo: o, held } of this.silos) if (o.group === group) for (let n = 0; n < 60; n++)
+      drop(o.x + (this.rand() - 0.5) * o.l * 0.8, o.bottom + this.rand() * 1.5, o.z + (this.rand() - 0.5) * o.w * 0.8, held / 60);
+    this.structures = this.structures.filter(p => p.group !== group);
+    this.machines = this.machines.filter(m => m.belt.group !== group); this.silos = this.silos.filter(o => o.silo.group !== group);
   }
   // Change a feel setting while running. Settings are not part of save(), so undo keeps them.
   setTune(name, value) {
@@ -63,6 +91,8 @@ export class Sim {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
+  trimClay(k) { if (this.clay[k] > this.packed[k]) this.clay[k] = this.packed[k]; } // call after taking packed soil
+  uncovered() { return this.gems.filter(g => this.heightAt(g.x, g.z) < g.y + g.size * 0.5).length; }
   bare(k) { this.turf[k] = 0; this.tread[k] = 0; } // the surface here is freshly moved soil
   refresh() {
     for (let i = 0; i < N * N; i++) this.ground[i] = this.rock[i] + this.packed[i] + this.loose[i];
@@ -100,10 +130,11 @@ export class Sim {
     this.brush(x, z, r, (k, w) => {
       let want = depth * w;
       const a = Math.min(want, this.loose[k]); this.loose[k] -= a; want -= a;
-      const b = Math.min(want, this.packed[k]); this.packed[k] -= b;
+      const b = Math.min(want, this.packed[k] - this.clay[k]), c = Math.min((want - b) * FEEL.clay.dig, this.clay[k]);
+      this.packed[k] -= b + c; this.trimClay(k);
       this.ground[k] = this.rock[k] + this.packed[k] + this.loose[k];
-      this.bucket += (a + b) * AREA;
-      if (a + b > 0) this.bare(k);
+      this.bucket += (a + b + c) * AREA;
+      if (a + b + c > 0) this.bare(k);
     });
     this.awake = true;
   }
@@ -209,10 +240,10 @@ export class Sim {
     // blade reaches it. The strip never reaches back past where the blade was lowered.
     this.acrossBlade(-Math.min(C * 1.5, b.travel), 0, k => {
       const want = this.ground[k] - b.edge;
-      if (want <= 0) return;
+      if (want <= 0 || this.standing && this.rock[k] + this.packed[k] - b.edge > FEEL.blade.bank) return;
       const l = Math.min(want, this.loose[k]), p = Math.min(want - l, this.packed[k]);
       if (l + p <= 0) return; // bare rock
-      this.loose[k] -= l; this.packed[k] -= p;
+      this.loose[k] -= l; this.packed[k] -= p; this.trimClay(k);
       this.ground[k] = this.rock[k] + this.packed[k] + this.loose[k];
       this.bare(k); this.awake = true;
       b.load += (l + p) * AREA;
@@ -271,9 +302,11 @@ export class Sim {
       if (over) { const v = Math.min(b.load, room, FEEL.blade.fallRate * DT * over / all); b.load -= v; m.held += v; room -= v; }
     }
     for (let j = Math.ceil((g.z - g.w / 2) / C); j * C <= g.z + g.w / 2; j++) for (let i = Math.ceil((g.x - g.l / 2) / C); i * C <= g.x + g.l / 2; i++) {
-      const k = j * N + i, l = Math.min(this.loose[k], room / AREA), p = Math.min(this.packed[k], room / AREA - l);
+      const k = j * N + i, want = Math.min(this.ground[k] - g.y, room / AREA);
+      if (want < 1e-9) continue;
+      const l = Math.min(this.loose[k], want), p = Math.min(this.packed[k], want - l);
       if (l + p <= 0) continue;
-      this.loose[k] -= l; this.packed[k] -= p; this.ground[k] = this.rock[k] + this.packed[k] + this.loose[k];
+      this.loose[k] -= l; this.packed[k] -= p; this.trimClay(k); this.ground[k] = this.rock[k] + this.packed[k] + this.loose[k];
       this.bare(k); this.awake = true;
       m.held += (l + p) * AREA; room -= (l + p) * AREA;
     }
@@ -311,6 +344,10 @@ export class Sim {
     return this.ground[j * N + i];
   }
 
+  firmAt(x, z) { // heightAt without the loose soil
+    const k = Math.min(N - 1, Math.max(0, Math.round(z / C))) * N + Math.min(N - 1, Math.max(0, Math.round(x / C)));
+    return this.rock[k] + this.packed[k];
+  }
   // Like heightAt, but sloping smoothly between columns.
   surfaceAt(x, z) {
     const g = this.ground, u = Math.min(N - 1, Math.max(0, x / C)), v = Math.min(N - 1, Math.max(0, z / C));
@@ -350,9 +387,9 @@ export class Sim {
     }
     let m = Math.min(this.loose[a], (d - lim) * this.slumpRate);
     this.loose[a] -= m;
-    if (this.loose[a] < 1e-9) {
+    if (this.loose[a] < 1e-9 && !this.standing) {
       const over = d - m * 2 - PACKED_TAN * len;
-      if (over > 0) { const c = Math.min(this.packed[a], over * PACKED_RATE); this.packed[a] -= c; m += c; }
+      if (over > 0) { const c = Math.min(this.packed[a], over * PACKED_RATE); this.packed[a] -= c; this.trimClay(a); m += c; }
     }
     if (m < 1e-7) { this.loose[a] += m; return 0; }
     this.loose[b] += m; g[a] -= m; g[b] += m;
@@ -421,6 +458,7 @@ export class Sim {
   save() {
     const c = {}; for (const k of SAVED_LAYERS) c[k] = this[k].slice();
     for (const k of SAVED_VALUES) c[k] = this[k];
+    c.seam = this.seam; c.gems = this.gems; c.standing = this.standing; // never change while playing, so they are shared
     c.parcels = this.parcels.map(p => ({ ...p }));
     c.blade = { ...this.blade }; c.springs = this.springs.map(p => ({ ...p })); c.structures = this.structures;
     c.machines = this.machines.map(m => ({ ...m, slots: m.slots.slice() })); c.silos = this.silos.map(o => ({ ...o }));
@@ -429,6 +467,7 @@ export class Sim {
   load(c) {
     for (const k of SAVED_LAYERS) this[k].set(c[k]);
     for (const k of SAVED_VALUES) this[k] = c[k];
+    this.seam = c.seam; this.gems = c.gems; this.standing = c.standing;
     this.parcels = c.parcels.map(p => ({ ...p }));
     this.blade = { ...c.blade }; this.springs = c.springs.map(p => ({ ...p })); this.structures = c.structures;
     this.silos = c.silos.map(o => ({ ...o }));

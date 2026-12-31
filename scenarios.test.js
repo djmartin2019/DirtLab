@@ -16,15 +16,15 @@ const books = s => i => {
 const at = (s, layer, x, z) => s[layer][Math.round(z / C) * N + Math.round(x / C)];
 const map = id => SCENARIOS.find(m => m.id === id);
 
-test('maps: six, with unique ids and everything the page needs', () => {
-  assert.strictEqual(SCENARIOS.length, 6);
-  assert.strictEqual(new Set(SCENARIOS.map(m => m.id)).size, 6);
+test('maps: seven, with unique ids and everything the page needs', () => {
+  assert.strictEqual(SCENARIOS.length, 7);
+  assert.strictEqual(new Set(SCENARIOS.map(m => m.id)).size, 7);
   for (const m of SCENARIOS) assert.ok(m.name && m.hint && Number.isFinite(m.start.x + m.start.z + m.start.heading), m.id);
 });
 
 for (const m of SCENARIOS) test(`map ${m.id}: balances, stays put, and the dozer can drive off and push`, () => {
   const s = m.build(), each = books(s), before = s.ground.slice();
-  for (const k of ['rock', 'packed', 'loose', 'water']) assert.ok(s[k].every(v => v >= 0 && v < 20), `${k} out of range`);
+  for (const k of ['rock', 'packed', 'loose', 'water']) assert.ok(s[k].every(v => v >= 0 && v < 25), `${k} out of range`);
   const d = new Dozer(s, m.start);
   run(s, d, 1, {}, each);
   assert.ok(d.up().y > 0.95, `starts on a slope: ${d.up().y}`);

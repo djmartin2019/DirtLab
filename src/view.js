@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { N, C } from '../sim.js';
 import { FEEL } from '../feel.js';
 import { createMachine } from './machine.js';
+import { createGems } from './gems.js';
+import { clearPitch, abovePitch } from '../camera.js';
 import { createStructures, deckShadows } from './structures.js';
 import { landVertex, landFragment, soilVertex, soilFragment } from './shaders.js';
 
@@ -37,12 +39,13 @@ export function createView(canvas, sim, dozer) {
   const heights = new Float32Array(N * N * 4), weights = new Uint8Array(N * N * 4), shadow = new Float32Array(N * N);
   const H = new THREE.DataTexture(heights, N, N, THREE.RGBAFormat, THREE.FloatType);
   const M = new THREE.DataTexture(weights, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
+  const seams = new Float32Array(N * N), S = new THREE.DataTexture(seams, N, N, THREE.RedFormat, THREE.FloatType), bands = { value: 0 }; // top of the clay, on maps that have it
   const cur = { value: new THREE.Vector3() }; // brush ring: x, z, radius (0 hides it)
   const surface = surfaceGeometry(), wall = wallGeometry();
   const add = (object, order) => { object.frustumCulled = false; object.renderOrder = order; scene.add(object); return object; };
   const layer = (water, isWall, order) => add(new THREE.Mesh(isWall ? wall : surface, new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: landVertex, fragmentShader: landFragment,
-    uniforms: { H: { value: H }, M: { value: M }, cur, wall: { value: isWall }, water: { value: water } },
+    uniforms: { H: { value: H }, M: { value: M }, S: { value: S }, bands, cur, wall: { value: isWall }, water: { value: water } },
     side: THREE.DoubleSide, forceSinglePass: true,
     ...(water && { // colours leave the shader already multiplied by alpha
       transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -73,18 +76,21 @@ export function createView(canvas, sim, dozer) {
     soil.geometry.setDrawRange(0, n);
   }
 
-  const machine = createMachine(scene, sim, dozer), structures = createStructures(scene);
+  const gems = createGems(scene);
+  const machine = createMachine(scene, sim, dozer), structures = createStructures(scene), ghost = createStructures(scene, true);
 
+  let seam; // the one in the texture
   function upload() {
-    const { ground: g, water: w, rock, packed, loose, turf, tread } = sim, drop = C * 0.75 / 0.8; // how far the sun's ray falls per cell
+    if (seam !== sim.seam) { seam = sim.seam; bands.value = seam ? 1 : 0; if (seam) { seams.set(seam); S.needsUpdate = true; } }
+    const { ground: g, water: w, rock, packed, loose, turf, tread, clay } = sim, drop = C * 0.75 / 0.8; // how far the sun's ray falls per cell
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i, q = k * 4;
       // sweep from the sun's side: each cell inherits the shadow of the cell before it
       const from = i && j ? (shadow[k - 1] + shadow[k - N - 1]) * 0.5 - drop : -9;
       shadow[k] = Math.max(g[k], from);
       heights[q] = g[k]; heights[q + 1] = w[k]; heights[q + 2] = rock[k]; heights[q + 3] = shadow[k];
-      const l = Math.min(1, loose[k] * 12) * (1 - tread[k] / 255 * 0.7), t = turf[k] && l < 0.5 ? 1 : 0, r = !t && packed[k] < 0.01 ? 1 - l : 0;
-      weights[q] = t * 255; weights[q + 1] = t || r ? 0 : (1 - l) * 255; weights[q + 2] = l * 255; weights[q + 3] = r * 255;
+      const l = Math.min(1, loose[k] * 12) * (1 - tread[k] / 255 * 0.7), t = turf[k] && l < 0.5 ? 1 : 0, r = !t && packed[k] < 0.01, c = !t && !r && packed[k] - clay[k] < 0.01;
+      weights[q] = t * 255; weights[q + 1] = t || r || c ? 0 : (1 - l) * 255; weights[q + 2] = l * 255; weights[q + 3] = c ? (1 - l) * 255 : 0; // whatever is left is rock
     }
     deckShadows(sim, (x, z) => {
       const i = Math.round(x / C), j = Math.round(z / C), k = j * N + i;
@@ -102,15 +108,17 @@ export function createView(canvas, sim, dozer) {
   }
 
   const size = new THREE.Vector2();
-  function look() {
+  let raised = 0; // extra pitch, to see the dozer over a pit wall
+  function look(seconds, overWalls) {
+    raised += ((overWalls ? clearPitch : abovePitch)(sim, cam) - cam.pitch - raised) * (1 - Math.exp(-FEEL.camera.follow.move * seconds));
     const ratio = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.getSize(size);
     if (size.x !== w || size.y !== h || renderer.getPixelRatio() !== ratio) {
       renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
       camera.aspect = w / h; camera.updateProjectionMatrix();
     }
-    const dist = cam.dist * Math.max(1, 1.15 / camera.aspect), c = Math.cos(cam.pitch);
-    camera.position.set(cam.x + Math.sin(cam.yaw) * c * dist, cam.y + Math.sin(cam.pitch) * dist, cam.z + Math.cos(cam.yaw) * c * dist);
+    const dist = cam.dist * Math.max(1, 1.15 / camera.aspect), pitch = cam.pitch + raised, c = Math.cos(pitch);
+    camera.position.set(cam.x + Math.sin(cam.yaw) * c * dist, cam.y + Math.sin(pitch) * dist, cam.z + Math.cos(cam.yaw) * c * dist);
     camera.lookAt(cam.x, cam.y, cam.z);
     camera.updateMatrixWorld();
   }
@@ -126,10 +134,11 @@ export function createView(canvas, sim, dozer) {
     return null;
   }
 
-  function draw(cursor, radius) {
+  function draw(cursor, radius, planned) { // planned: { pieces, ok } to preview, or null
     if (cursor) cur.value.set(cursor.x, cursor.z, radius); else cur.value.set(0, 0, 0);
     px.value = canvas.height * 0.34;
-    upload(); placeSoil(); machine.place(); structures.place(sim);
+    upload(); placeSoil(); machine.place(); structures.place(sim); gems.place(sim);
+    ghost.show(planned?.pieces, planned?.ok ? 0x5dff8a : 0xff4a3a);
     renderer.render(scene, camera);
   }
 

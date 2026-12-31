@@ -23,12 +23,14 @@ function along(path, x, z) {
   return best;
 }
 
-// shape(x, z) gives { h: firm ground height, rock: rock height, loose, level: water surface, bare: no grass }.
-function build(shape, springs = [], structures = []) {
-  const s = new Sim();
+// shape(x, z) gives { h: firm ground height, rock: rock height, loose, level: water surface, bare: no grass,
+// clay: height of the top of the clay, on maps that have it }. extra: { gems, standing }, see sim.js.
+function build(shape, springs = [], structures = [], { gems = [], standing = false } = {}) {
+  const s = Object.assign(new Sim(), { gems, standing });
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const k = j * N + i, { h, rock = 1, loose = 0, level = 0, bare = false } = shape(i * C, j * C);
+    const k = j * N + i, { h, rock = 1, loose = 0, level = 0, bare = false, clay } = shape(i * C, j * C);
     s.rock[k] = Math.min(rock, h); s.packed[k] = h - s.rock[k]; s.loose[k] = loose;
+    if (clay !== undefined) { (s.seam ??= new Float64Array(N * N))[k] = clay; s.clay[k] = Math.max(0, Math.min(clay, h) - s.rock[k]); }
     s.water[k] = Math.max(0, level - h - loose);
     s.turf[k] = bare || loose > 0 ? 0 : 1;
   }
@@ -97,7 +99,7 @@ function flood() {
 // on the left comes back down. The road has a gap in it. Soil pushed onto the grate rides a conveyor up to a silo
 // over the gap, and opening the gate drops it in.
 function works() {
-  const LOW = 4, HIGH = 7.6, X = 46, WIDE = 4.6, back = [[8, 32, LOW], [8, 13, HIGH]], pit = [16, 48], grate = { x: 30, z: 50, l: 3, w: 4 }, GAP = [30, 32.5];
+  const LOW = 4, HIGH = 7.6, X = 46, WIDE = 4.6, back = [[8, 32, LOW], [8, 13, HIGH]], pit = [16, 48], grate = { x: 30, z: 50, y: LOW, l: 3, w: 4 }, GAP = [30, 32.5];
   const shape = (x, z) => {
     const road = Math.abs(z - 32.5) < 2.5, inPit = Math.hypot(x - pit[0], z - pit[1]);
     const yard = along([[30, 50], [40, 50]], x, z).off; // level ground, from the grate to where the dozer starts
@@ -119,6 +121,24 @@ function works() {
   return build(shape, [], [deck([X, LOW, 56], [X, HIGH, 40], WIDE, true), deck([X, HIGH, 40], [X, HIGH, 18.5], WIDE), ...legs, line, ...pair(30, 39.5, 0.4, under), bin, ...feet]);
 }
 
+// A field with a small pit already started, over about 20 m of dirt and clay. The rock underneath is a bowl, so it
+// leads down to the middle, where the diamonds are. Cut walls stand up on this map.
+const DIG = { x: 32, z: 30, top: 24, floor: 4.5 };
+function bigDig() {
+  const ramp = [[DIG.x, 52, DIG.top], [DIG.x, 36, DIG.top - 3]];
+  const rockAt = (x, z) => DIG.floor + 9 * ease((Math.hypot(x - DIG.x, z - DIG.z) - 11) / 24) + 0.25 * Math.sin(x * 0.7) * Math.cos(z * 0.6);
+  const gems = Array.from({ length: 16 }, (_, n) => { // a spiral, so they are spread evenly with no pattern to spot
+    const a = n * 2.4, r = 9 * Math.sqrt((n + 0.5) / 16), x = Math.round((DIG.x + Math.cos(a) * r) / C) * C, z = Math.round((DIG.z + Math.sin(a) * r) / C) * C;
+    return { x, y: rockAt(x, z), z, size: 0.45 + 0.45 * (n * 0.618 % 1) };
+  });
+  return build((x, z) => {
+    const r = Math.hypot(x - DIG.x, z - DIG.z), way = along(ramp, x, z), pit = ease((9 - r) / 1.5), on = ease((3.5 - way.off) / 0.75);
+    const field = DIG.top + rolling(x, z) * ease((r - 10) / 5) * ease((way.off - 4) / 4);
+    const h = Math.min(mix(field, DIG.top - 3, pit), mix(field, way.h, on));
+    return { h, rock: rockAt(x, z), clay: 17.5 + 0.5 * Math.sin(x * 0.13 + 2) * Math.cos(z * 0.11), loose: cone(x, z, 51, 40, 3) + cone(x, z, 54, 34, 2.2), bare: pit > 0 || on > 0 };
+  }, [], [], { gems, standing: true });
+}
+
 const NEAR = Math.PI / 2; // heading toward the viewer. -NEAR faces away
 export const SCENARIOS = [
   { id: 'yard', name: 'Pond and pit', hint: 'Dig through the bank between the pond and the ditch.', start: FEEL.dozer.start, build: yard },
@@ -127,4 +147,5 @@ export const SCENARIOS = [
   { id: 'landslide', name: 'Landslide', hint: 'The road is under there. Dig at the bottom and more comes down, or take the ramp and work from the top.', start: { x: 32, z: 50, heading: -NEAR }, build: landslide },
   { id: 'flood', name: 'Rising lake', hint: 'The lake is rising and the old bank has a gap. Fill it, or let it come.', start: { x: 34, z: 52, heading: -NEAR }, build: flood },
   { id: 'works', name: 'Dirt works', hint: 'The road has a gap. Push dirt onto the grate to fill the silo, press G to drop it in, then level it and drive across.', start: { x: 40.5, z: 50, heading: Math.PI }, build: works },
+  { id: 'bigdig', name: 'Big Dig', hint: 'Dig. Something shiny is buried at the very bottom.', start: { x: DIG.x, z: 55, heading: -NEAR }, view: { y: 21, z: 34 }, build: bigDig },
 ];

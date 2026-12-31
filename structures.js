@@ -12,7 +12,7 @@ export function deck(from, to, width, solid = false) {
 }
 export const post = (x, z, bottom, top, size = 0.35, long = size) => ({ kind: 'post', x, z, bottom, top, size, long });
 
-// grate: { x, z, l, w } on level ground, l metres along x and w along z. path: [x, height, z] corners of the belt.
+// grate: { x, z, y, l, w } on level ground at height y, l metres along x and w along z. It takes only soil above y. path: [x, height, z] corners of the belt.
 export function belt(grate, path, width = 1.1) {
   const spans = path.slice(1).map((p, n) => deck(path[n], p, width)), lengths = spans.map(d => Math.hypot(d.run, d.to[1] - d.from[1]));
   return { kind: 'belt', grate, path, width, spans, lengths, length: lengths.reduce((a, b) => a + b, 0) };

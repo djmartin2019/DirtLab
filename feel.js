@@ -10,6 +10,7 @@ export const FEEL = {
   firmDeg: 45,         // steepest slope loose soil can hold once tracks have pressed it, degrees
   // Metres per tick at the centre of the brush (dump: m3 per tick, per m2 of brush radius squared).
   brush: { dig: 0.05, dump: 0.05, pour: 0.03 },
+  clay: { dig: 0.35 },  // how fast the dig tool goes through clay, against dirt
   // The blades you can fit, metres. A full one holds a wedge: width x height^2 x fill, in m3.
   // deep: lowest the edge goes, against the bottom of the tracks. ahead: edge ahead of the dozer's centre.
   // drag: how hard its load pulls, against the straight blade. spillGap: how far past the end spilled soil lands.
@@ -26,12 +27,15 @@ export const FEEL = {
   },
   blade: {
     fallRate: 3,       // m3/s off the front, over a drop
+    bank: 1.6,         // tallest step the dozer can climb, or firm bank it can cut into where walls stand, metres
     letGo: 0.05,       // metres of reversing before the load is left behind
     swingRate: 1,      // radians per second, for the angled blade
   },
   // Conveyors. speed: m/s. rate: most soil it lifts, m3/s. hopper: m3 it holds under the grate before soil backs up.
   belt: { speed: 2, rate: 0.4, hopper: 5 },
   silo: { rate: 7 },   // m3/s through an open gate
+  // Pieces a player can place, metres. steep: most a ramp or bridge may climb per metre. snap: how near ends must be to join.
+  kit: { length: 14, rise: 3.5, span: 10, width: 4.6, steep: 0.33, snap: 2.5, beltLength: 16.5, beltRise: 7.6, beltSteep: 0.65, clearance: 4, capacity: 16 },
   // Dozer. Metres, kilograms, newtons, seconds.
   dozer: {
     start: { x: 16, z: 46, heading: 0 },
@@ -58,6 +62,7 @@ export const FEEL = {
     yawPerPixel: 0.006,
     pitchPerPixel: 0.005,
     zoomPerWheel: 0.001,
+    clearance: 1.5,    // metres the view passes above the ground when a pit wall is in the way
     follow: { dist: 24, pitch: 0.5, height: 1, move: 5, turn: 1.6 }, // behind the dozer. move, turn: how fast it catches up, per second
   },
 };

@@ -5,9 +5,10 @@ import { deckCorners, beltPoint, strips } from '../structures.js';
 const STEEL = 0x8b9097, FRAME = 0xd2452d, POST = 0x5c6067, RUBBER = 0x24262a, SOIL = 0xb5713f;
 const BAR = 0.28; // spacing of the grating, metres
 
-export function createStructures(scene) {
+// ghost: draw see-through, for a piece that is about to be placed.
+export function createStructures(scene, ghost = false) {
   const group = new THREE.Group(); scene.add(group);
-  const paint = color => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide });
+  const paint = color => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...(ghost && { transparent: true, opacity: 0.55, depthWrite: false }) });
   const mats = { steel: paint(STEEL), frame: paint(FRAME), post: paint(POST), rubber: paint(RUBBER), soil: paint(SOIL) };
   const add = (parent, geometry, material) => { const m = new THREE.Mesh(geometry, material); m.renderOrder = 2; parent.add(m); return m; };
 
@@ -99,7 +100,18 @@ export function createStructures(scene) {
       else add(group, new THREE.BoxGeometry(s.long, s.top - s.bottom, s.size).translate(s.x, (s.top + s.bottom) / 2, s.z), mats.post);
     }
   }
-  return { place };
+  // Show some pieces that are not in the sim, all in one colour. No pieces hides it.
+  let preview = null;
+  function show(pieces, color) {
+    group.visible = !!pieces;
+    if (!pieces) return;
+    for (const k in mats) mats[k].color.set(color);
+    if (!preview || preview.structures !== pieces) preview = { structures: pieces,
+      machines: pieces.filter(p => p.kind === 'belt').map(b => ({ slots: Array(Math.round(b.length / 0.5)).fill(0), phase: 0 })),
+      silos: pieces.filter(p => p.kind === 'silo').map(() => ({ held: 0, open: false })) };
+    place(preview);
+  }
+  return { place, show };
 }
 
 // Call mark(x, z) for points on the ground that lie in the shadow of a deck or belt. The sun matches the land's shader.

@@ -18,10 +18,12 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 - `vehicle.js`: the dozer, a Rapier rigid body. Same rules as `sim.js`, with its own `save()` and `load()`. Soil stays in `sim.js`, including soil on the blade.
 - `scenarios.js`: the maps. Each entry has a name, a hint, a dozer start and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
 - `structures.js`: decks, posts, conveyor belts and silos as plain data, and the geometry to stand on them. A map lists its own. Each one is a separate piece, so that players can place them later.
+- `kit.js`: the pieces players can place, and the rules for where they fit and what they snap to. `plan()` returns the parts, `sim.build()` adds them under one group number and `sim.demolish()` takes that group away. Pieces that came with the map have no group and stay.
+- `camera.js`: where the camera may look from: over pit walls, and never from underground. No DOM.
 - `feel.js`: every feel value and slider range. Plain data.
-- `src/`: rendering (`view.js`, `shaders.js`, `machine.js` for the dozer model and `src/structures.js` for structures), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `pour`, `setTune`, `save` and `load`. It never writes to the arrays.
+- `src/`: rendering (`view.js`, `shaders.js`, `machine.js` for the dozer model and `src/structures.js` for structures, `gems.js` for diamonds), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `pour`, `setTune`, `save` and `load`. It never writes to the arrays.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `vehicle.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `vehicle.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -33,6 +35,10 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 - 256 x 256 columns, 0.25 m each (a 64 m square). Units are metres, m3 and seconds.
 - Each column holds rock (fixed), packed soil, loose soil and water, in that order from the bottom.
 - `ground` is a cache of rock + packed + loose. Update it with any layer you change.
+- Clay is part of packed soil: `clay` says how much of `packed`, from the bottom, is clay nobody has dug. Anything that takes packed soil calls `trimClay()`. It digs slower with the dig tool. Once dug it is ordinary loose soil. `seam` is the clay's original top, used only to draw bands on cut walls.
+- On a map with `standing` set (Big Dig), firm soil holds at any steepness, so cut walls and ramps do not collapse. Loose soil still slides.
+- Diamonds (`gems`) are fixed in the rock. Soil only covers or uncovers them.
+- Ground more than 1.6 m above a point on the dozer (`FEEL.blade.bank`) is a wall: it pushes back sideways and gives no grip. On `standing` maps the blade stops at a firm bank that tall instead of cutting it.
 - Loose soil slides above 34 degrees by default. Packed soil crumbles into loose above about 65 degrees.
 - Water uses virtual pipes: flux between neighbours follows the difference in surface height, limited to what the cell holds.
 - The blade is a level edge with a position and heading. Moving forward, it takes all soil above the edge. Past capacity it spills off both ends, and lifting it or backing up leaves the load in front. Where the ground ahead is lower than the edge, the load falls out until it is level.
@@ -50,10 +56,12 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 - The blade cuts whole columns, so its lane can sit up to half a cell (0.125 m) off centre. Spilled soil then slides back into the cut more on one side than the other.
 - Decks are grating: soil and water ignore them, and soil on the blade falls through. Tracks stand on the highest deck within 0.5 m above them, and pass under anything higher. Only the hull uses Rapier colliders.
 - The cab does not hit low decks, only the lower hull does. Give decks at least 3 m of clearance, or close them in with `solid`.
+- Placed pieces turn in quarter turns, because grates and silos line up with the grid. They keep the height they were built at: digging under one does not move it.
 - A silo is filled only by a belt that ends over it. Its soil is in `sim.silos`, counted under `machines`. An open gate drops it as parcels and shuts itself when empty.
 - A conveyor's hopper sits under level ground: soil on the grate goes into `sim.machines` and comes out of the far end as falling parcels. It runs all the time, and stops only when soil piles up to its end or the silo there is full. A full hopper lets soil back up on the grate. Water ignores it.
 - Past 45 degrees of tilt the dozer gets a push back toward level. That is a game assist, not physics.
 - The dozer ignores water, and loose soil does not slow it. Only the blade and tracks move soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.
+- The blade cuts clay as easily as dirt. The dozer drives through diamonds, and nothing can pick them up yet.
 - Water does not erode soil or weaken it.
 - The slump pass covers the whole grid whenever anything is moving. Chunks and sleeping regions come later.
 

@@ -10,7 +10,7 @@ await loadPhysics();
 const map = SCENARIOS.find(m => m.id === 'works');
 // Flat ground with one belt that drops its soil in the open.
 const plain = () => {
-  const s = flat(), g = { x: 30, z: 50, l: 3, w: 4 };
+  const s = flat(), g = { x: 30, z: 50, y: 4, l: 3, w: 4 };
   for (let k = 0; k < N * N; k++) if (onGrate(g, k % N * C, Math.floor(k / N) * C)) { s.rock[k] = 4; s.packed[k] = 0; }
   s.open(); s.install([conveyor(g, [[30, 4.1, 48.2], [30, 8, 34]])]); return s;
 };

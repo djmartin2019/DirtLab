@@ -20,6 +20,7 @@ h1{margin:0;font:700 34px/1.05 "Barlow Condensed",sans-serif}
 #picks select{pointer-events:auto;min-height:36px;padding:0 8px;font:600 16px/1 Barlow,sans-serif;color:#17150f;background:#ffc414;border:2px solid #17150f;border-radius:6px;cursor:pointer}
 #keys{margin:6px 0 0;font-size:14px;max-width:34ch}
 @media (hover:none){#keys{display:none}}
+h1,#hint,#keys{text-shadow:0 0 3px #d3ebf5,0 0 8px #d3ebf5,0 0 14px #d3ebf5}
 #hint{margin:4px 0 0;max-width:34ch;line-height:1.3}
 #panel{background:#ffc414;padding:10px 16px max(12px,env(safe-area-inset-bottom));display:grid;gap:10px}
 #panel>div{display:flex;gap:8px;align-items:center;width:100%;max-width:760px;margin:auto}
@@ -27,9 +28,11 @@ h1{margin:0;font:700 34px/1.05 "Barlow Condensed",sans-serif}
 #ledger span{display:block;line-height:1.15}
 #ledger span[hidden]{display:none}
 #ledger b{display:block;font:700 23px/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
-@media (max-width:480px){#ledger{font-size:11px;gap:4px}#ledger b{font-size:14px;white-space:nowrap}#panel>div:last-child{flex-wrap:wrap}#panel>div:last-child label{flex-basis:100%}#panel>div:last-child button{flex:1;font-size:16px}}
+@media (max-width:480px){#ledger{font-size:11px;gap:4px}#ledger b{font-size:14px;white-space:nowrap}#panel #tools,#panel #kit{gap:5px}#panel #tools button{font-size:15px;padding:0 4px}#panel #kit{flex-wrap:wrap}#panel #kit button{flex-basis:30%}#panel>div:last-child{flex-wrap:wrap}#panel>div:last-child label{flex-basis:100%}#panel>div:last-child button{flex:1;font-size:16px}}
 button{font:600 17px/1 Barlow,sans-serif;min-height:46px;border:2px solid #17150f;border-radius:6px;background:transparent;color:inherit;padding:0 10px;cursor:pointer}
-#tools button{flex:1}
+#tools button,#kit button{flex:1}
+#panel>div[hidden],label[hidden]{display:none}
+#kit button{min-height:40px;font-size:16px}
 button[aria-pressed=true]{background:#17150f;color:#ffc414}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button:disabled{opacity:.4;cursor:default}
@@ -60,7 +63,9 @@ main .lil-gui input{height:var(--widget-height)}
     <button id="t-dump" data-t="dump" aria-pressed="false">Dump</button>
     <button id="t-water" data-t="water" aria-pressed="false">Water</button>
     <button id="t-look" data-t="look" aria-pressed="false">Look</button>
+    <button id="t-build" data-t="build" aria-pressed="false">Build</button>
   </div>
+  <div id="kit" hidden><button id="turn" title="Turn the piece (E)">Turn</button></div>
   <div><label for="size">Size<input id="size" type="range" min="0.8" max="4" step="0.1" value="1.8"></label>
     <button id="gate" hidden title="Open or shut the silo gate">Open silo</button>
     <button id="flip" title="Put the dozer back on its tracks">Flip</button>

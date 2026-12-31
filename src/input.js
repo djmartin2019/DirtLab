@@ -1,6 +1,7 @@
 // Mouse, touch and keyboard. Turns them into dig, dump and pour calls and camera moves.
 import { SCENARIOS } from '../scenarios.js';
 import { FEEL } from '../feel.js';
+import { KIT, plan, nearestBuilt } from '../kit.js';
 
 const $ = id => document.getElementById(id);
 const KEYS = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF']);
@@ -18,8 +19,41 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
     if (t === 'water') say('Hold to pour. Water runs to the lowest ground.');
     if (t === 'look') say('Drag to turn. Two fingers turn and zoom with any tool.');
     if (t === 'dig') say('Hold to dig. Steep banks will crumble.');
+    $('kit').hidden = t !== 'build'; $('size').parentNode.hidden = t === 'build';
+    if (t === 'build') choose(piece);
   }
   $('tools').addEventListener('click', e => { if (e.target.dataset.t) setTool(e.target.dataset.t); });
+  // ---------- building: choose a piece, turn it, and click where it goes
+  let piece = 'ramp', quarter = 3, shown = null, stale = 0; // quarter: turns, see kit.js. 3 points away from the viewer
+  for (const id of [...Object.keys(KIT), 'remove']) $('kit').insertBefore(Object.assign(document.createElement('button'), { textContent: KIT[id]?.name ?? 'Remove', id: 'k-' + id, onclick: () => choose(id) }), $('turn'));
+  function choose(id) {
+    piece = id; shown = null;
+    for (const b of $('kit').children) if (b.id !== 'turn') b.setAttribute('aria-pressed', b.id === 'k-' + id);
+    say(id === 'remove' ? 'Click a piece you placed to take it away. The map keeps its own.' : KIT[id].hint + (matchMedia('(hover:none)').matches ? ' Drag to aim, let go to place.' : ' E turns it.'));
+  }
+  const turnPiece = () => { quarter = (quarter + 1) % 4; shown = null; };
+  $('turn').onclick = turnPiece;
+  // What would be built, or removed, at the pointer: { pieces, ok, error, group }. Null when there is nothing to show.
+  function planned() {
+    const src = tool === 'build' ? using || hover : null, at = src && pick(src.x, src.y);
+    if (!at) return shown = null;
+    const x = Math.round(at.x * 2) / 2, z = Math.round(at.z * 2) / 2;
+    if (shown && shown.x === x && shown.z === z && shown.on === sim.structures && stale++ < 20) return shown.pieces && shown; // look again now and then: the ground moves
+    stale = 0;
+    if (piece === 'remove') {
+      const group = nearestBuilt(sim.structures, at.x, at.z);
+      return (shown = { x, z, on: sim.structures, group, ok: false, pieces: group && sim.structures.filter(p => p.group === group) }).pieces && shown;
+    }
+    const p = plan(sim, piece, x, z, quarter, dozer.pose());
+    return shown = { x, z, on: sim.structures, pieces: p.pieces, ok: !p.error, error: p.error };
+  }
+  function construct() {
+    stale = 99; const p = planned();
+    if (piece === 'remove') { if (p) { pushUndo(); sim.demolish(p.group); say('Removed. Undo brings it back.'); } else say('Nothing of yours there.'); }
+    else if (p?.error) say(p.error);
+    else if (p) { pushUndo(); sim.build(p.pieces); say(`${KIT[piece].name} placed.`); }
+    shown = null;
+  }
   addEventListener('keydown', e => {
     if (e.target.closest?.('.lil-gui')) return; // typing a number in the tuning panel
     if (e.target.tagName === 'SELECT' && e.key.length === 1) { e.preventDefault(); e.target.blur(); } // letters drive; they must not pick from a list
@@ -32,8 +66,9 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
     if (e.key === 'q' && !e.repeat && !e.ctrlKey && !e.metaKey) { if (dozer.spec.angle) dozer.swing(); else say('Only the angled blade swings. Press B to change blade.'); }
     if (e.key === 't' && !e.repeat && !e.ctrlKey && !e.metaKey) $('flip').click();
     if (e.key === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey && sim.silos.length) $('gate').click();
+    if (e.key === 'e' && !e.ctrlKey && !e.metaKey && !e.repeat && tool === 'build') turnPiece();
     if (e.key === 'c' && !e.ctrlKey && !e.metaKey) overview();
-    const t = { 1: 'dig', 2: 'dump', 3: 'water', 4: 'look' }[e.key];
+    const t = { 1: 'dig', 2: 'dump', 3: 'water', 4: 'look', 5: 'build' }[e.key];
     if (t) setTool(t);
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('undo').click(); }
   });
@@ -44,7 +79,7 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
   // ---------- driving
   const held = new Set();
   let following = false, settling = false;
-  const overview = () => { following = false; Object.assign(cam, feel.start); };
+  const overview = () => { following = false; Object.assign(cam, feel.start, map.view); }; // some maps are higher up
   addEventListener('keyup', e => held.delete(e.code));
   addEventListener('blur', () => held.clear());
   const axis = (plus, minus) => held.has(plus) - held.has(minus);
@@ -61,9 +96,9 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
   // ---------- maps. Changing map can be undone like anything else.
   for (const m of SCENARIOS) $('map').add(new Option(m.name, m.id));
   function showMap(m) { map = m; $('map').value = m.id; history.replaceState(null, '', '#' + m.id); say(m.hint); } // the address remembers it
-  function openMap(m) { sim.load(m.build().save()); dozer.place(m.start); overview(); showMap(m); }
+  function openMap(m) { sim.load(m.build().save()); dozer.place(m.start); showMap(m); overview(); }
   $('map').onchange = () => { pushUndo(); openMap(SCENARIOS.find(m => m.id === $('map').value)); $('map').blur(); };
-  showMap(map);
+  showMap(map); overview();
   // ---------- blades
   for (const id of BLADES) $('blade-type').add(new Option(FEEL.blades[id].name, id));
   function fitBlade(id) { pushUndo(); dozer.fit(id); $('blade-type').value = id; say(FEEL.blades[id].hint); }
@@ -101,14 +136,14 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
     else turn(dx, dy);
     p.x = e.clientX; p.y = e.clientY;
   });
-  for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { pointers.delete(e.pointerId); using = null; });
+  for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { if (t === 'pointerup' && using && tool === 'build') construct(); pointers.delete(e.pointerId); using = null; });
   canvas.addEventListener('pointerleave', () => { hover = null; });
 
   const radius = () => +$('size').value;
   // Called once per simulation tick, before the step.
   function act(now) {
     const src = using || hover, r = radius();
-    cursor = src && tool !== 'look' ? pick(src.x, src.y) : null;
+    cursor = src && tool !== 'look' && tool !== 'build' ? pick(src.x, src.y) : null;
     if (!using || !cursor || now - using.at < 70) return; // short wait, so a second finger can join
     if (!using.saved) { pushUndo(); using.saved = true; }
     const a = last || cursor, steps = Math.max(1, Math.ceil(Math.hypot(cursor.x - a.x, cursor.z - a.z) / (r * 0.4)));
@@ -122,5 +157,5 @@ export function createInput(canvas, sim, dozer, view, say, firstMap) {
     last = cursor;
   }
 
-  return { act, driving, get map() { return map; }, steerCamera, rates, radius, get cursor() { return cursor; } };
+  return { act, planned, driving, get map() { return map; }, get following() { return following; }, steerCamera, rates, radius, get cursor() { return cursor; } };
 }
