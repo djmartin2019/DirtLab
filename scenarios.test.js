@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { N, C, AREA } from './sim.js';
 import { SCENARIOS } from './scenarios.js';
-import { loadPhysics, Dozer } from './vehicle.js';
+import { loadPhysics } from './tracked.js';
+import { Dozer } from './dozer.js';
 
 await loadPhysics();
 const none = { drive: 0, turn: 0, blade: 0 };
@@ -24,11 +25,11 @@ test('maps: seven, with unique ids and everything the page needs', () => {
 
 for (const m of SCENARIOS) test(`map ${m.id}: balances, stays put, and the dozer can drive off and push`, () => {
   const s = m.build(), each = books(s), before = s.ground.slice();
-  for (const k of ['rock', 'packed', 'loose', 'water']) assert.ok(s[k].every(v => v >= 0 && v < 25), `${k} out of range`);
+  for (const [k, layer] of Object.entries({ rock: s.rock, packed: s.packed, loose: s.loose, water: s.water.depth })) assert.ok(layer.every(v => v >= 0 && v < 25), `${k} out of range`);
   const d = new Dozer(s, m.start);
   run(s, d, 1, {}, each);
   assert.ok(d.up().y > 0.95, `starts on a slope: ${d.up().y}`);
-  assert.ok(at(s, 'water', m.start.x, m.start.z) < 0.01, 'starts in water');
+  assert.ok(at(s.water, 'depth', m.start.x, m.start.z) < 0.01, 'starts in water');
   run(s, d, 1.6, { blade: -1 }, each); run(s, d, 4, { drive: 1 }, each);
   assert.ok(d.up().y > 0.7 && Math.hypot(d.pose().x - m.start.x, d.pose().z - m.start.z) > 3, 'should get going');
   run(s, d, 3, { drive: -1, turn: 0.5 }, each);
@@ -39,7 +40,7 @@ for (const m of SCENARIOS) test(`map ${m.id}: balances, stays put, and the dozer
 });
 
 test('map ravine: the stream runs the length of the gully to the pool', () => {
-  const s = map('ravine').build(); const pool = () => { let v = 0; for (let j = 220; j < N; j++) for (let i = 0; i < N; i++) v += s.water[j * N + i]; return v * AREA; };
+  const s = map('ravine').build(); const pool = () => { let v = 0; for (let j = 220; j < N; j++) for (let i = 0; i < N; i++) v += s.water.depth[j * N + i]; return v * AREA; };
   const a = pool(); run(s, null, 60, {}, i => { if (i % 60 === 0) books(s)(i); });
   assert.ok(pool() > a + 1, `pool went from ${a} to ${pool()}`);
 });
@@ -52,12 +53,12 @@ test('map landslide: the road is under loose soil in the middle and bare rock at
 
 test('map flood: water comes through the gap, unless it is filled', () => {
   const site = plug => {
-    const s = map('flood').build(); s.springs[0].rate *= 6; // hurry it along
+    const s = map('flood').build(); s.water.springs[0].rate *= 6; // hurry it along
     if (plug) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (Math.abs(j * C - 22) < 1.5 && Math.abs(i * C - 34) < 8) {
       const k = j * N + i, h = Math.max(0, 5 - s.ground[k]); s.packed[k] += h; s.ground[k] += h; s.soilStart += h * AREA;
     }
     run(s, null, 75);
-    let v = 0; for (let j = Math.round(28 / C); j < N; j++) for (let i = 0; i < N; i++) v += s.water[j * N + i]; books(s)('end');
+    let v = 0; for (let j = Math.round(28 / C); j < N; j++) for (let i = 0; i < N; i++) v += s.water.depth[j * N + i]; books(s)('end');
     return v * AREA;
   };
   const open = site(false), shut = site(true);
@@ -94,11 +95,11 @@ test('maps: rock on the surface is bare', () => {
 });
 
 test('springs: run dry at their limit, and undo restores them', () => {
-  const s = map('ravine').build(); s.springs[0].left = 1; const w = s.waterVolume();
+  const s = map('ravine').build(); s.water.springs[0].left = 1; const w = s.water.volume();
   const saved = s.save(); run(s, null, 3); const first = s.save();
   s.load(saved); run(s, null, 3); assert.deepStrictEqual(s.save(), first);
-  run(s, null, 20); assert.ok(Math.abs(s.waterVolume() - w - 1) < 0.02, `added ${s.waterVolume() - w}`);
-  assert.strictEqual(s.springs[0].left, 0);
+  run(s, null, 20); assert.ok(Math.abs(s.water.volume() - w - 1) < 0.02, `added ${s.water.volume() - w}`);
+  assert.strictEqual(s.water.springs[0].left, 0);
 });
 
 test('maps: every tick fits the frame budget', () => {

@@ -1,7 +1,7 @@
 // The maps you can play. Each one builds a Sim. No DOM and no rendering.
 // x runs left to right and z runs away to near, 0 to 64 m. Heights are metres.
 // To add a map, add an entry here: the picker and the tests find it on their own.
-import { Sim, yard, N, C } from './sim.js';
+import { Sim, N, C } from './sim.js';
 import { FEEL } from './feel.js';
 import { deck, post, belt, silo, onGrate } from './structures.js';
 
@@ -24,18 +24,43 @@ function along(path, x, z) {
 }
 
 // shape(x, z) gives { h: firm ground height, rock: rock height, loose, level: water surface, bare: no grass,
-// clay: height of the top of the clay, on maps that have it }. extra: { gems, standing }, see sim.js.
+// clay: height of the top of the clay, on maps that have it }. extra: { gems, standing }, see ground.js.
 function build(shape, springs = [], structures = [], { gems = [], standing = false } = {}) {
   const s = Object.assign(new Sim(), { gems, standing });
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = j * N + i, { h, rock = 1, loose = 0, level = 0, bare = false, clay } = shape(i * C, j * C);
     s.rock[k] = Math.min(rock, h); s.packed[k] = h - s.rock[k]; s.loose[k] = loose;
     if (clay !== undefined) { (s.seam ??= new Float64Array(N * N))[k] = clay; s.clay[k] = Math.max(0, Math.min(clay, h) - s.rock[k]); }
-    s.water[k] = Math.max(0, level - h - loose);
+    s.water.depth[k] = Math.max(0, level - h - loose);
     s.turf[k] = bare || loose > 0 ? 0 : 1;
   }
   s.install(structures);
-  s.springs = springs.map(p => ({ ...p }));
+  s.water.springs = springs.map(p => ({ ...p }));
+  return s.open();
+}
+
+// A pond on a hill, a pit below, and a ditch between them that stops just short of the water.
+export const POND = { x: 19, z: 20, r: 7.5, level: 6.5 }, PIT = { x: 44, z: 42, r: 9 };
+export function yard() {
+  const s = new Sim();
+  const L = Math.hypot(PIT.x - POND.x, PIT.z - POND.z), ux = (PIT.x - POND.x) / L, uz = (PIT.z - POND.z) / L;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = i * C, z = j * C, k = j * N + i;
+    const bumps = 0.22 * Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + 0.12 * Math.sin(x * 0.7 + z * 0.55);
+    let h = 4 + bumps;
+    const rp = Math.hypot(x - POND.x, z - POND.z), rq = Math.hypot(x - PIT.x, z - PIT.z);
+    h += (7.1 - h) * ease((17 - rp) / 6);
+    h -= 3 * ease((POND.r + 1 - rp) / 4.5);
+    h -= 2.7 * ease((PIT.r + 1 - rq) / 4);
+    const t = (x - POND.x) * ux + (z - POND.z) * uz, off = Math.abs((x - POND.x) * uz - (z - POND.z) * ux);
+    if (t > 11.2 && t < L - 4) h = Math.min(h, 4.3 - (t - 11.2) * 0.06 + Math.max(0, off - 0.9) * 1.3);
+    s.rock[k] = 0.9 + 0.35 * Math.sin(x * 0.18) * Math.sin(z * 0.21 + 2);
+    s.packed[k] = Math.max(0, h - s.rock[k]);
+    s.turf[k] = t > 10.6 && t < L && off < 2.4 || rq < PIT.r - 0.5 ? 0 : 1;
+    if (rp < POND.r + 2) s.water.depth[k] = Math.max(0, POND.level - h);
+    const pile = 2.6 - Math.hypot(x - 47, z - 21) * 0.62;
+    if (pile > 0) { s.loose[k] = pile; s.turf[k] = 0; }
+  }
   return s.open();
 }
 

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { flat, yard, N, C } from './sim.js';
+import { flat, N, C } from './sim.js';
+import { yard } from './scenarios.js';
 import { FEEL } from './feel.js';
-import { loadPhysics, Dozer } from './vehicle.js';
+import { loadPhysics } from './tracked.js';
+import { Dozer } from './dozer.js';
 
 await loadPhysics();
 const none = { drive: 0, turn: 0, blade: 0 };

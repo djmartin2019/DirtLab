@@ -34,7 +34,7 @@ export function createExcavator(scene, sim, excavator) {
   const soil = part(bucket, new THREE.BoxGeometry(length - 0.14, 1, width - 0.14).translate(0, 0.5, 0), SOIL); soil.position.y = floor + 0.08;
 
   function place() {
-    const { swing, r, y, curl } = excavator.arm, a = solveArm(r, y), full = Math.min(1, sim.scoop / capacity);
+    const { swing, r, y, curl } = excavator.arm, a = solveArm(r, y), full = Math.min(1, sim.scoop.load / capacity);
     tracks.place(excavator.pose());
     house.rotation.y = -swing;
     if (a) {

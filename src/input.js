@@ -122,7 +122,7 @@ export function createInput(canvas, sim, { dozer, excavator }, view, say, firstM
   $('blade-type').onchange = () => { fitBlade($('blade-type').value); $('blade-type').blur(); };
   $('flip').onclick = () => { pushUndo(); machine.flip(); };
   function emptyBucket() {
-    if (sim.scoop <= 0) return say('The bucket is empty. Point where to dig and hold.');
+    if (sim.scoop.load <= 0) return say('The bucket is empty. Point where to dig and hold.');
     pushUndo(); excavator.empty();
   }
   $('empty').onclick = emptyBucket;
@@ -179,7 +179,7 @@ export function createInput(canvas, sim, { dozer, excavator }, view, say, firstM
       const x = a.x + (cursor.x - a.x) * i / steps, z = a.z + (cursor.z - a.z) * i / steps;
       if (tool === 'dig') sim.dig(x, z, r, rates.dig / Math.sqrt(steps));
       if (tool === 'dump') sim.dump(x, z, r, rates.dump * r * r / steps);
-      if (tool === 'water') sim.pour(x, z, r, rates.pour / steps);
+      if (tool === 'water') sim.water.pour(x, z, r, rates.pour / steps);
     }
     if (tool === 'dump' && sim.bucket <= 0) say('The bucket is empty. Dig first.');
     last = cursor;

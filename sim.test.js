@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { flat, yard, N, C, AREA, LOOSE_TAN, POND, PIT } from './sim.js';
+import { flat, N, C, AREA, LOOSE_TAN } from './sim.js';
+import { yard, POND, PIT } from './scenarios.js';
 import { RANGES } from './feel.js';
 import './reference/sim.js'; // the original physics, a plain script that sets globalThis.DirtSim
 
@@ -8,7 +9,7 @@ const run = (s, seconds) => { for (let i = 0; i < seconds * 60; i++) s.step(); r
 const waterNear = (s, p, r) => {
   let v = 0;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++)
-    if (Math.hypot(i * C - p.x, j * C - p.z) < r) v += s.water[j * N + i] * AREA;
+    if (Math.hypot(i * C - p.x, j * C - p.z) < r) v += s.water.depth[j * N + i] * AREA;
   return v;
 };
 const cutBank = s => {
@@ -30,7 +31,7 @@ test('soil reconciles on every tick while digging and dumping', () => {
 
 test('water reconciles, including poured water', () => {
   const s = yard(); cutBank(s);
-  for (let i = 0; i < 1200; i++) { if (i < 100) s.pour(50, 10, 2, 0.02); s.step(); }
+  for (let i = 0; i < 1200; i++) { if (i < 100) s.water.pour(50, 10, 2, 0.02); s.step(); }
   assert.ok(Math.abs(s.waterDrift()) < 1e-6, `drift ${s.waterDrift()}`);
 });
 
@@ -52,7 +53,7 @@ test('the bank holds the pond until it is cut, then the pit floods', () => {
   const held = run(yard(), 15);
   assert.ok(waterNear(held, PIT, 9) < 0.01, `leak ${waterNear(held, PIT, 9)}`);
   const s = yard(); cutBank(s); run(s, 40);
-  console.log('  pit water m3', waterNear(s, PIT, 9).toFixed(1), 'of', s.waterVolume().toFixed(1));
+  console.log('  pit water m3', waterNear(s, PIT, 9).toFixed(1), 'of', s.water.volume().toFixed(1));
   assert.ok(waterNear(s, PIT, 9) > 20);
 });
 
@@ -77,13 +78,14 @@ test('default settings match the original physics exactly', () => {
     cutBank(s);
     for (let i = 0; i < 300; i++) {
       if (i < 100) s.dig(30 + i * 0.05, 30, 1.5, 0.06); else if (i < 200) s.dump(40, 15, 1.5, 0.3);
-      if (i < 60) s.pour(50, 10, 2, 0.02);
+      if (i < 60) (s.water.pour ? s.water : s).pour(50, 10, 2, 0.02);
       s.step();
     }
     return s;
   };
   const now = go(yard()), then = go(globalThis.DirtSim.yard());
-  for (const k of ['ground', 'packed', 'loose', 'water', 'fx', 'fy', 'turf']) assert.deepStrictEqual(now[k], then[k], k);
+  for (const k of ['ground', 'packed', 'loose', 'turf']) assert.deepStrictEqual(now[k], then[k], k);
+  for (const [k, old] of [['depth', 'water'], ['fx', 'fx'], ['fy', 'fy']]) assert.deepStrictEqual(now.water[k], then[old], old);
   assert.strictEqual(now.bucket, then.bucket);
 });
 
@@ -109,12 +111,12 @@ for (const name of ['reposeDeg', 'slumpRate', 'waterDamp']) for (const value of 
     const s = yard(); s.setTune(name, value); cutBank(s);
     for (let i = 0; i < 300; i++) {
       if (i < 100) s.dig(47, 21, 1.5, 0.06); else if (i < 200) s.dump(40, 15, 1.5, 0.3);
-      if (i < 60) s.pour(50, 10, 2, 0.02);
+      if (i < 60) s.water.pour(50, 10, 2, 0.02);
       s.step();
       assert.ok(Math.abs(s.soilDrift()) < 1e-6, `tick ${i}: soil drift ${s.soilDrift()}`);
       assert.ok(Math.abs(s.waterDrift()) < 1e-6, `tick ${i}: water drift ${s.waterDrift()}`);
     }
-    for (const k of ['packed', 'loose', 'water']) assert.ok(s[k].every(v => v >= 0), `${k} went negative`);
+    for (const [k, layer] of Object.entries({ packed: s.packed, loose: s.loose, water: s.water.depth })) assert.ok(layer.every(v => v >= 0), `${k} went negative`);
   });
 
 // ---------- blade. Heading 0 points along +x. flat() ground is at 4 m.
@@ -122,7 +124,7 @@ const push = (s, metres, { speed = 2, turn = 0, each = () => {} } = {}) => {
   const b = s.blade, step = speed / 60;
   for (let i = 0, n = Math.round(metres / step); i < n; i++) {
     const h = b.heading + turn / 60;
-    s.moveBlade(b.x + Math.cos(h) * step, b.z + Math.sin(h) * step, h, b.edge);
+    s.blade.moveTo(b.x + Math.cos(h) * step, b.z + Math.sin(h) * step, h, b.edge);
     s.step(); each(i);
   }
 };
@@ -130,7 +132,7 @@ const balanced = s => i => assert.ok(Math.abs(s.soilDrift()) < 1e-6, `tick ${i}:
 
 test('blade: a pass at zero depth moves nothing', () => {
   const s = flat(), before = s.ground.slice();
-  s.lowerBlade(20, 32, 0, 4); push(s, 10); s.liftBlade();
+  s.blade.lower(20, 32, 0, 4); push(s, 10); s.blade.lift();
   assert.strictEqual(s.blade.load, 0);
   assert.deepStrictEqual(s.ground, before);
 });
@@ -138,7 +140,7 @@ test('blade: a pass at zero depth moves nothing', () => {
 test('blade: 10 cm deep over 10 m removes the expected volume', () => {
   for (const [heading, slack] of [[0, 0.001], [0.6, 0.05]]) for (const speed of [0.5, 5]) {
     // start between columns, so 10 m covers exactly 40 rows
-    const s = flat(); s.lowerBlade(20.1, 32, heading, 3.9); s.blade.capacity = 100;
+    const s = flat(); s.blade.lower(20.1, 32, heading, 3.9); s.blade.capacity = 100;
     push(s, 10, { speed, each: balanced(s) });
     const want = 10 * s.blade.width * 0.1;
     assert.ok(Math.abs(s.blade.load - want) <= want * slack, `heading ${heading}, ${speed} m/s: ${s.blade.load} of ${want}`);
@@ -146,14 +148,14 @@ test('blade: 10 cm deep over 10 m removes the expected volume', () => {
 });
 
 test('blade: one long move cuts the same as many short ones', () => {
-  const s = flat(); s.lowerBlade(20, 32, 0, 3.9); s.blade.capacity = 100;
-  s.moveBlade(30, 32, 0, 3.9);
+  const s = flat(); s.blade.lower(20, 32, 0, 3.9); s.blade.capacity = 100;
+  s.blade.moveTo(30, 32, 0, 3.9);
   assert.ok(Math.abs(s.blade.load - s.blade.width) < 1e-6, `${s.blade.load}`);
 });
 
 test('blade: a full blade spills off both sides', () => {
   const mid = 32.125; // centred on the columns it cuts: see the half-cell note in CLAUDE.md
-  const s = flat(); s.lowerBlade(15.1, mid, 0, 3.8); push(s, 20, { each: balanced(s) });
+  const s = flat(); s.blade.lower(15.1, mid, 0, 3.8); push(s, 20, { each: balanced(s) });
   assert.ok(Math.abs(s.blade.load - s.blade.capacity) < 1e-9, `load ${s.blade.load}`);
   const side = sign => {
     let v = 0;
@@ -168,18 +170,18 @@ test('blade: a full blade spills off both sides', () => {
 test('blade: the books balance on every tick through turns, slopes, reverse and lifts', () => {
   const s = yard(), each = balanced(s);
   for (const [x, z, heading, turn] of [[40, 21, 0, 0.3], [30, 50, -1, 0], [60, 60, 0.7, 0], [3, 3, 3.5, -0.5]]) {
-    s.lowerBlade(x, z, heading, s.heightAt(x, z) - 0.3);
+    s.blade.lower(x, z, heading, s.heightAt(x, z) - 0.3);
     push(s, 9, { turn, each }); push(s, -2, { speed: -2, each });
-    s.liftBlade(); each('lift'); assert.strictEqual(s.blade.load, 0);
+    s.blade.lift(); each('lift'); assert.strictEqual(s.blade.load, 0);
     run(s, 0.5); each('after');
   }
   for (const k of ['packed', 'loose']) assert.ok(s[k].every(v => v >= 0), `${k} went negative`);
 });
 
 test('blade: lifting drops the load in front', () => {
-  const s = flat(); s.lowerBlade(20, 32, 0, 3.9); push(s, 5);
+  const s = flat(); s.blade.lower(20, 32, 0, 3.9); push(s, 5);
   const { load, x } = s.blade, before = s.ground.slice();
-  s.liftBlade();
+  s.blade.lift();
   let front = 0;
   for (let k = 0; k < N * N; k++) { const d = s.ground[k] - before[k]; if (d) assert.ok(k % N * C >= x - C / 2, 'soil landed behind'); front += d * AREA; }
   assert.ok(load > 1 && Math.abs(front - load) < 1e-9, `${front} of ${load}`);
@@ -188,13 +190,13 @@ test('blade: lifting drops the load in front', () => {
 
 test('blade: reversing, or moving while lifted, takes nothing', () => {
   const s = flat(), before = s.ground.slice();
-  s.lowerBlade(30, 32, 0, 3.7); push(s, -5, { speed: -2 }); s.liftBlade();
-  s.moveBlade(40, 32, 0, 3.7);
+  s.blade.lower(30, 32, 0, 3.7); push(s, -5, { speed: -2 }); s.blade.lift();
+  s.blade.moveTo(40, 32, 0, 3.7);
   assert.deepStrictEqual(s.ground, before);
 });
 
 test('blade: backing up leaves the pile where it was, ready to push again', () => {
-  const s = flat(), each = balanced(s); s.lowerBlade(20, 32, 0, 3.9); push(s, 6, { each });
+  const s = flat(), each = balanced(s); s.blade.lower(20, 32, 0, 3.9); push(s, 6, { each });
   const { load, x } = s.blade; assert.ok(load > 1.5);
   push(s, -0.02, { speed: -0.6, each }); assert.strictEqual(s.blade.load, load, 'settling back a little keeps the load');
   push(s, -2, { speed: -2, each }); assert.strictEqual(s.blade.load, 0); assert.ok(s.blade.down, 'the blade stays down');
@@ -206,7 +208,7 @@ test('blade: backing up leaves the pile where it was, ready to push again', () =
 
 test('blade: loose soil does not slide back under a slow blade', () => {
   const s = flat(); s.loose.fill(0.5); s.open();
-  s.lowerBlade(20, 32, 0, 4); s.blade.capacity = 100; push(s, 5, { speed: 0.5 });
+  s.blade.lower(20, 32, 0, 4); s.blade.capacity = 100; push(s, 5, { speed: 0.5 });
   const left = s.heightAt(s.blade.x - 0.5, 32) - 4;
   assert.ok(left < 0.05, `${left} m left behind the blade`);
 });
@@ -218,7 +220,7 @@ const sink = (s, x0, x1, depth) => {
 };
 test('blade: soil pushed over an edge falls off, even if the blade then stops', () => {
   const s = sink(flat(), 30, 50, 2.5), each = balanced(s);
-  s.lowerBlade(20, 32, 0, 3.8); push(s, 7, { each }); // the load reaches 1.5 m ahead, so it is still all on solid ground
+  s.blade.lower(20, 32, 0, 3.8); push(s, 7, { each }); // the load reaches 1.5 m ahead, so it is still all on solid ground
   assert.ok(s.blade.load > 2, `arrived with ${s.blade.load}`);
   push(s, 3.1, { each });
   let sawAir = 0; for (let i = 0; i < 120; i++) { s.step(); each(i); sawAir = Math.max(sawAir, s.soil().air); }
@@ -230,13 +232,13 @@ test('blade: soil pushed over an edge falls off, even if the blade then stops', 
 
 test('blade: a loaded blade fills a hollow level with its edge', () => {
   const s = sink(flat(), 30, 32, 0.35), each = balanced(s); // 15 cm below the edge
-  s.lowerBlade(20, 32, 0, 3.8); push(s, 15, { speed: 2.5, each });
+  s.blade.lower(20, 32, 0, 3.8); push(s, 15, { speed: 2.5, each });
   for (let x = 30.25; x < 32; x += C) assert.ok(Math.abs(s.heightAt(x, 32) - 3.8) < 0.04, `x ${x}: ${s.heightAt(x, 32)}`);
   assert.ok(s.blade.load > 1, 'the rest stays on the blade');
 });
 
 test('blade: undo in the middle of a push restores the load', () => {
-  const s = flat(); s.lowerBlade(20, 32, 0, 3.8); push(s, 3);
+  const s = flat(); s.blade.lower(20, 32, 0, 3.8); push(s, 3);
   const saved = s.save(), load = s.blade.load;
   push(s, 3); const first = s.save();
   s.load(saved); assert.strictEqual(s.blade.load, load); balanced(s)('load');

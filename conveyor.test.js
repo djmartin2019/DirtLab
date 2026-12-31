@@ -4,7 +4,8 @@ import { flat, N, C, AREA } from './sim.js';
 import { FEEL } from './feel.js';
 import { SCENARIOS } from './scenarios.js';
 import { belt as conveyor, onGrate } from './structures.js';
-import { loadPhysics, Dozer } from './vehicle.js';
+import { loadPhysics } from './tracked.js';
+import { Dozer } from './dozer.js';
 
 await loadPhysics();
 const map = SCENARIOS.find(m => m.id === 'works');

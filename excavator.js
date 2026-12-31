@@ -26,7 +26,7 @@ export class Excavator extends TrackedMachine {
   }
   // Put down with the bucket empty, in front.
   place(at) {
-    if (this.arm) { const p = this.tip(); this.sim.tipOut(p.x, p.y, p.z, this.sim.scoop); }
+    if (this.arm) { const p = this.tip(); this.sim.scoop.tip(p.x, p.y, p.z, this.sim.scoop.load); }
     super.place(at);
     this.arm = { swing: 0, r: 5.5, y: 0.8, curl: 0 }; // where the tip is, from the centre of mass. swing: 0 ahead, to the right is positive. curl: 0 level, 1 tipped out
     this.job = 'rest';    // or 'dig', 'carry', 'dump'
@@ -37,7 +37,7 @@ export class Excavator extends TrackedMachine {
     this.waited = 0;      // ticks spent getting to the spot
     this.tipping = false; // soil is coming out
   }
-  get full() { return this.sim.scoop > this.tune.capacity - 1e-3; }
+  get full() { return this.sim.scoop.load > this.tune.capacity - 1e-3; }
 
   pointAt(swing, r, y) {
     const at = this.body.translation(), v = rotate(this.body.rotation(), { x: Math.cos(swing) * r, y, z: Math.sin(swing) * r });
@@ -68,13 +68,13 @@ export class Excavator extends TrackedMachine {
     if (aim) this.aim = { x: clamp(aim.x, 1, W - 1), z: clamp(aim.z, 1, W - 1) };
     this.held = dig;
     if (!dig) this.spent = false;
-    const loaded = this.sim.scoop > 0;
+    const loaded = this.sim.scoop.load > 0;
     if (this.job === 'dump' && loaded) return;
     this.job = dig && this.aim && !this.spent && !this.full ? 'dig' : loaded ? 'carry' : 'rest';
   }
   // Drop the whole load where the player is pointing now. False if there is none.
   empty() {
-    if (this.sim.scoop <= 0) return false;
+    if (this.sim.scoop.load <= 0) return false;
     if (this.job !== 'dump') { this.job = 'dump'; this.spot = this.aim ?? this.tip(); this.waited = 0; this.spent = this.held; }
     return true;
   }
@@ -100,13 +100,13 @@ export class Excavator extends TrackedMachine {
     this.fitArm();
 
     if (digging) this.bite(lean, rise);
-    if (job === 'dump' && (off < 0.5 && tip.y > under + 0.4 || ++this.waited > PATIENCE / DT)) { const p = this.tip(); sim.tipOut(p.x, p.y, p.z, t.dumpRate * DT); this.tipping = true; } else this.tipping = false;
+    if (job === 'dump' && (off < 0.5 && tip.y > under + 0.4 || ++this.waited > PATIENCE / DT)) { const p = this.tip(); sim.scoop.tip(p.x, p.y, p.z, t.dumpRate * DT); this.tipping = true; } else this.tipping = false;
     arm.curl += ((this.tipping ? 1 : digging ? 0.35 : 0) - arm.curl) * 0.15;
   }
   // Take the soil the bucket has gone into. What is left holds the bucket up.
   bite(lean, rise) {
     const { sim, tune: t, arm } = this, { length, width } = t.bucket, tip = this.tip();
-    sim.scoopUp(tip.x, tip.z, this.facing(arm.swing), length, width, tip.y, Math.min(t.digRate * DT, t.capacity - sim.scoop));
+    sim.scoop.dig(tip.x, tip.z, this.facing(arm.swing), length, width, tip.y, Math.min(t.digRate * DT, t.capacity - sim.scoop.load));
     const left = sim.heightAt(tip.x, tip.z) - tip.y;
     if (left > 0) { arm.y += Math.min(left / lean, rise * 2); this.fitArm(); }
   }

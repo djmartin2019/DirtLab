@@ -85,7 +85,7 @@ export function createView(canvas, sim, { dozer, excavator }) {
   let seam; // the one in the texture
   function upload() {
     if (seam !== sim.seam) { seam = sim.seam; bands.value = seam ? 1 : 0; if (seam) { seams.set(seam); S.needsUpdate = true; } }
-    const { ground: g, water: w, rock, packed, loose, turf, tread, clay } = sim, drop = C * 0.75 / 0.8; // how far the sun's ray falls per cell
+    const { ground: g, water: { depth: w }, rock, packed, loose, turf, tread, clay } = sim, drop = C * 0.75 / 0.8; // how far the sun's ray falls per cell
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i, q = k * 4;
       // sweep from the sun's side: each cell inherits the shadow of the cell before it

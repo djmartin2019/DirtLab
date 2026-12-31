@@ -2,7 +2,7 @@
 // deck: a flat or sloping strip you can drive on. It is steel grating, so soil never rests on it.
 // post: a solid square column. Give `long` to stretch it along x into a beam.
 // belt: a conveyor. Soil on its grate falls into a hopper, rides the path and drops off the far end.
-//   sim.js moves the soil and keeps what is inside in sim.machines. The piece itself never changes.
+//   plant.js moves the soil and holds what is inside. The piece itself never changes.
 const STEP = 0.5; // a track this far under a deck climbs onto it. Any lower and it is passing beneath
 
 // from and to are [x, height, z] at the middle of each end. A solid deck is closed in down to the ground.

@@ -3,7 +3,8 @@ import assert from 'node:assert';
 import { flat, N, C, AREA } from './sim.js';
 import { FEEL } from './feel.js';
 import { SCENARIOS } from './scenarios.js';
-import { loadPhysics, Dozer } from './vehicle.js';
+import { loadPhysics } from './tracked.js';
+import { Dozer } from './dozer.js';
 import { Excavator, solveArm } from './excavator.js';
 
 await loadPhysics();
@@ -15,7 +16,7 @@ const books = (s, i = 'end') => {
 const run = (s, e, seconds, input = {}) => { for (let i = 0; i < Math.round(seconds * 60); i++) { e.step(input); s.step(); books(s, i); } };
 const start = (s = flat(8), at = { x: 32, z: 32, heading: 0 }) => { const e = new Excavator(s, at); run(s, e, 0.5); return [s, e]; };
 // Hold until the bucket is full. Returns how long it took.
-const fill = (s, e, aim, most = 15) => { let i = 0; for (; s.scoop < T.capacity - 1e-3; i++) { assert.ok(i < most * 60, `only ${s.scoop} m3 after ${most} s`); e.step({ aim, dig: true }); s.step(); books(s, i); } return i / 60; };
+const fill = (s, e, aim, most = 15) => { let i = 0; for (; s.scoop.load < T.capacity - 1e-3; i++) { assert.ok(i < most * 60, `only ${s.scoop.load} m3 after ${most} s`); e.step({ aim, dig: true }); s.step(); books(s, i); } return i / 60; };
 const heap = (s, x, z, r, level = 8) => { let v = 0; for (let k = 0; k < N * N; k++) if (Math.hypot(k % N * C - x, Math.floor(k / N) * C - z) < r) v += Math.max(0, s.ground[k] - level) * AREA; return v; };
 
 test('excavator: hold to dig, swing, and empty the bucket when told to', () => {
@@ -24,28 +25,28 @@ test('excavator: hold to dig, swing, and empty the bucket when told to', () => {
   assert.ok(s.heightAt(38, 32) < 7.6, 'no hole');
   run(s, e, 3, { aim: to });
   const tip = e.tip(); assert.ok(Math.hypot(tip.x - to.x, tip.z - to.z) < 0.5 && tip.y > 8.5, `bucket at ${tip.x}, ${tip.y}, ${tip.z}`);
-  e.empty(); run(s, e, 2, { aim: to }); assert.strictEqual(s.scoop, 0);
+  e.empty(); run(s, e, 2, { aim: to }); assert.strictEqual(s.scoop.load, 0);
   assert.ok(heap(s, 32, 38, 4) > T.capacity * 0.95, `${heap(s, 32, 38, 4)} m3 in the heap`);
 });
 
 test('excavator: nothing but emptying it drops the load, however the pointer is swiped, held or let go', () => {
-  const [s, e] = start(); fill(s, e, { x: 38, z: 32 }); const load = s.scoop;
+  const [s, e] = start(); fill(s, e, { x: 38, z: 32 }); const load = s.scoop.load;
   for (let i = 0; i < 1200; i++) { // presses of every length, all over the place, and a pointer that comes and goes
     const a = i / 25; e.step({ aim: i % 90 < 80 ? { x: 32 + Math.cos(a) * 12, z: 32 + Math.sin(a * 1.3) * 12 } : null, dig: i % 37 < 15 }); s.step(); books(s, i);
-    assert.ok(s.scoop >= load, `tick ${i}: dropped ${load - s.scoop} m3`);
+    assert.ok(s.scoop.load >= load, `tick ${i}: dropped ${load - s.scoop.load} m3`);
   }
 });
 
 test('excavator: emptied in mid swing, the load lands where the player pointed', () => {
   const [s, e] = start(), to = { x: 26, z: 32 }; fill(s, e, { x: 38, z: 32 });
   run(s, e, 0.1, { aim: to }); e.empty(); run(s, e, 5, { aim: { x: 32, z: 38 } }); // pointing on elsewhere does not move the heap
-  assert.strictEqual(s.scoop, 0); assert.ok(heap(s, 26, 32, 4) > T.capacity * 0.95, `${heap(s, 26, 32, 4)} m3`);
+  assert.strictEqual(s.scoop.load, 0); assert.ok(heap(s, 26, 32, 4) > T.capacity * 0.95, `${heap(s, 26, 32, 4)} m3`);
 });
 
 test('excavator: emptied while still holding, it does not dig the heap straight back up', () => {
   const [s, e] = start(), to = { x: 32, z: 38 }; fill(s, e, { x: 38, z: 32 });
-  run(s, e, 3, { aim: to, dig: true }); e.empty(); run(s, e, 3, { aim: to, dig: true }); assert.strictEqual(s.scoop, 0);
-  run(s, e, 0.1, { aim: to }); run(s, e, 2, { aim: to, dig: true }); assert.ok(s.scoop > 1, 'a new press digs again');
+  run(s, e, 3, { aim: to, dig: true }); e.empty(); run(s, e, 3, { aim: to, dig: true }); assert.strictEqual(s.scoop.load, 0);
+  run(s, e, 0.1, { aim: to }); run(s, e, 2, { aim: to, dig: true }); assert.ok(s.scoop.load > 1, 'a new press digs again');
 });
 
 test('excavator: emptying an empty bucket does nothing', () => {
@@ -86,19 +87,19 @@ test('excavator: digs a hole deeper than itself without moving, and clay takes l
 test('excavator: rock stops the bucket', () => {
   const s = flat(8); s.rock.fill(7.8); s.packed.fill(0.2); s.open(); const [, e] = start(s);
   run(s, e, 4, { aim: { x: 38, z: 32 }, dig: true });
-  assert.ok(e.tip().y > 7.7, `bucket at ${e.tip().y}`); assert.ok(s.scoop > 0.2 && s.scoop < 1.2, `${s.scoop} m3`);
+  assert.ok(e.tip().y > 7.7, `bucket at ${e.tip().y}`); assert.ok(s.scoop.load > 0.2 && s.scoop.load < 1.2, `${s.scoop.load} m3`);
 });
 
 test('excavator: a tall wall is dug from the top, never through the middle', () => {
   const s = flat(12); s.standing = true; for (let k = 0; k < N * N; k++) if (k % N * C < 37) s.packed[k] -= 4; s.open();
   const [, e] = start(s); run(s, e, 6, { aim: { x: 39, z: 32 }, dig: true });
-  assert.ok(s.scoop > 1); const tip = e.tip(); assert.ok(tip.y > s.heightAt(tip.x, tip.z) - 0.3, 'bucket inside the wall');
+  assert.ok(s.scoop.load > 1); const tip = e.tip(); assert.ok(tip.y > s.heightAt(tip.x, tip.z) - 0.3, 'bucket inside the wall');
   const lost = 12 - Math.min(...Array.from({ length: 12 }, (_, i) => s.heightAt(38 + i * C, 32))); assert.ok(lost < 1.6, `took ${lost} m off the top at once`);
 });
 
 test('excavator: dumps into a conveyor hopper', () => {
   const m = SCENARIOS.find(o => o.id === 'works'), s = m.build(), e = new Excavator(s, { x: 35, z: 47, heading: Math.PI });
-  run(s, e, 1); s.scoop = 2; s.soilStart += 2;
+  run(s, e, 1); s.scoop.load = 2; s.soilStart += 2;
   run(s, e, 3, { aim: { x: 30, z: 50 } }); e.empty(); run(s, e, 4, { aim: { x: 30, z: 50 } });
   assert.ok(s.soil().machines > 1.5, `${s.soil().machines} m3 reached the hopper`);
 });
@@ -117,7 +118,7 @@ test('excavator: rough use stays upright, on the map and balanced, and flip keep
     s.step(); books(s, i); const p = e.pose(), t = e.tip();
     assert.ok([p.x, p.y, p.z, t.x, t.y, t.z].every(Number.isFinite) && p.x > 0 && p.x < 64 && p.z > 0 && p.z < 64 && e.up().y > 0.5, `tick ${i}`);
   }
-  fill(s, e, e.nearest({ x: e.pose().x + 6, z: e.pose().z }), 30); e.flip(); assert.strictEqual(s.scoop, 0); run(s, e, 2);
+  fill(s, e, e.nearest({ x: e.pose().x + 6, z: e.pose().z }), 30); e.flip(); assert.strictEqual(s.scoop.load, 0); run(s, e, 2);
   for (const k of ['packed', 'loose', 'clay']) assert.ok(s[k].every(v => v >= 0), k);
 });
 
@@ -131,7 +132,7 @@ test('excavator and dozer: bump into each other instead of driving through', () 
 for (const m of SCENARIOS) test(`map ${m.id}: the excavator starts level, dry and clear of the dozer, and can dig`, () => {
   const s = m.build(), e = new Excavator(s, m.digger), p = m.digger;
   assert.ok(Math.hypot(p.x - m.start.x, p.z - m.start.z) > 5);
-  run(s, e, 1); assert.ok(e.up().y > 0.97, `leaning: ${e.up().y}`); assert.ok(s.water[Math.round(p.z / C) * N + Math.round(p.x / C)] < 0.01);
+  run(s, e, 1); assert.ok(e.up().y > 0.97, `leaning: ${e.up().y}`); assert.ok(s.water.depth[Math.round(p.z / C) * N + Math.round(p.x / C)] < 0.01);
   fill(s, e, e.nearest({ x: p.x + Math.cos(p.heading) * 6, z: p.z + Math.sin(p.heading) * 6 }), 20);
 });
 

@@ -1,7 +1,8 @@
 // Starts the lab and runs the loop: input, fixed ticks, drawing, and the soil ledger.
-import { N, C, DT, PIT } from '../sim.js';
-import { SCENARIOS } from '../scenarios.js';
-import { loadPhysics, Dozer } from '../vehicle.js';
+import { N, C, DT } from '../sim.js';
+import { SCENARIOS, PIT } from '../scenarios.js';
+import { loadPhysics } from '../tracked.js';
+import { Dozer } from '../dozer.js';
 import { Excavator } from '../excavator.js';
 import { createView } from './view.js';
 import { createInput } from './input.js';
@@ -44,7 +45,7 @@ function start() {
     if (seen && !found) say('Diamonds! There are more down here.');
     if (seen > found && seen === sim.gems.length) say('That is every diamond. What a hole!');
     found = seen;
-    if (!flooded && input.map.id === 'yard' && sim.water[Math.round(PIT.z / C) * N + Math.round(PIT.x / C)] > 0.15) {
+    if (!flooded && input.map.id === 'yard' && sim.water.depth[Math.round(PIT.z / C) * N + Math.round(PIT.x / C)] > 0.15) {
       flooded = true; say('The pit is filling. Now dump soil in the ditch to dam it.');
     }
   }

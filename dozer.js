@@ -1,9 +1,8 @@
 // The dozer: a tracked machine that pushes a blade. No rendering, no DOM.
 import { DT } from './sim.js';
 import { FEEL } from './feel.js';
-import { TrackedMachine, loadPhysics, clamp, rotate } from './tracked.js';
+import { TrackedMachine, clamp, rotate } from './tracked.js';
 
-export { loadPhysics };
 const HULL = [[-0.97, 1.67, 0.7], [0.27, 1.67, 0.7], [1.45, 1, 0.55], [-1.37, 0.7, 0.6]]; // roof, hood and rear
 
 export class Dozer extends TrackedMachine {
@@ -22,7 +21,7 @@ export class Dozer extends TrackedMachine {
   }
   // Fit a blade by its name in FEEL.blades. Whatever the old one carried is left in front.
   fit(id) {
-    this.sim.liftBlade(); this.bladeId = id; this.sim.fitBlade(this.spec);
+    this.sim.blade.lift(); this.bladeId = id; this.sim.blade.fit(this.spec);
     this.slant = this.spec.angle * this.side; // current angle against the dozer, radians
     this.lift = this.tune.bladeUp;
     this.moveBlade(0);
@@ -57,12 +56,12 @@ export class Dozer extends TrackedMachine {
     if (sim.blade.down) {
       this.hold = clamp(this.hold + move, base + (this.onDeck ? 0.02 : this.spec.deep), base + t.bladeCarry);
       this.lift = this.hold - base;
-      if (lever > 0 && this.lift >= t.bladeCarry - 1e-9) sim.liftBlade();
+      if (lever > 0 && this.lift >= t.bladeCarry - 1e-9) sim.blade.lift();
     } else {
       this.lift = clamp(this.lift + move, t.bladeCarry, t.bladeUp);
-      if (lever < 0 && this.lift <= t.bladeCarry) { this.hold = base + this.lift; sim.lowerBlade(x, z, heading, this.hold); }
+      if (lever < 0 && this.lift <= t.bladeCarry) { this.hold = base + this.lift; sim.blade.lower(x, z, heading, this.hold); }
     }
-    sim.moveBlade(x, z, heading, base + this.lift);
+    sim.blade.moveTo(x, z, heading, base + this.lift);
   }
 
   save() { return { ...super.save(), lift: this.lift, hold: this.hold, bladeId: this.bladeId, side: this.side, slant: this.slant }; }

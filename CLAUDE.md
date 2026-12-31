@@ -8,23 +8,28 @@ Soil is conserved. Nothing creates or deletes it.
 
     ground + bucket + scoop + air + blade + machines = starting total, within 1e-6 m3, on every tick
 
-Anything new that holds soil (a truck bed, a hopper) becomes a term in that sum, in `soil()`, in the same change that adds it. Water follows the same rule. Only `pour()` adds water (springs call it), and it updates the expected total. One exception: `flow()` clamps cells that rounding leaves below zero (about 1e-18) and books the difference.
+Anything new that holds soil (a truck bed, a hopper) becomes a term in that sum, in `soil()`, in the same change that adds it. Water follows the same rule. Only `water.pour()` adds water (springs call it), and it updates the expected total. One exception: `water.flow()` clamps cells that rounding leaves below zero (about 1e-18) and books the difference.
 
 Never fix a failing reconciliation by loosening the tolerance or by adjusting the starting total. Find where the volume went.
 
 ## Architecture
 
-- `sim.js`: all soil and water physics. No DOM, no rendering, no wall-clock time, no `Math.random` (use `sim.rand()`). Anything a later tick depends on must be in `save()`.
+- `sim.js`: `Sim`, the world. It runs the tick, keeps the books and saves. It extends `Ground` and owns the parts below. The rules for all of these: no DOM, no rendering, no wall-clock time, no `Math.random` (use `sim.rand()`). Anything a later tick depends on must be in the part's own `save()`.
+  - `ground.js`: `Ground`, the soil layers. Sliding, packing, and `take()` and `place()`, the usual ways to remove and add soil. It does not know what is moving the soil.
+  - `water.js`: `Water` (`sim.water`). `depth`, flow, springs and `pour()`.
+  - `blade.js`: `Blade` (`sim.blade`). Cutting, carrying and spilling.
+  - `scoop.js`: `Scoop` (`sim.scoop`), the soil in the excavator's bucket.
+  - `plant.js`: `Conveyor` and `Silo`, the working parts of belt and silo pieces (`sim.machines`, `sim.silos`).
 - `tracked.js`: `TrackedMachine`, a Rapier rigid body on two tracks: driving, walls, bumping into `others`, flipping. Same rules as `sim.js`, with its own `save()` and `load()`. Each machine extends it with a tool.
-- `vehicle.js`: `Dozer`, with a blade. `excavator.js`: `Excavator`, with an arm and bucket. Soil stays in `sim.js`, including soil on the blade (`sim.blade.load`) and in the excavator's bucket (`sim.scoop`). `sim.bucket` is the Dig tool's, not the excavator's.
+- `dozer.js`: `Dozer`, which drives the blade. `excavator.js`: `Excavator`, which moves an arm and bucket. The soil they hold stays in the sim, in `sim.blade.load` and `sim.scoop.load`. `sim.bucket` is the Dig tool's, not the excavator's.
 - `scenarios.js`: the maps. Each entry has a name, a hint, a start for the dozer and one for the excavator (`digger`), and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
 - `structures.js`: decks, posts, conveyor belts and silos as plain data, and the geometry to stand on them. A map lists its own. Each one is a separate piece, so that players can place them later.
 - `kit.js`: the pieces players can place, and the rules for where they fit and what they snap to. `plan()` returns the parts, `sim.build()` adds them under one group number and `sim.demolish()` takes that group away. Pieces that came with the map have no group and stay.
 - `camera.js`: where the camera may look from: over pit walls, and never from underground. No DOM.
 - `feel.js`: every feel value and slider range. Plain data.
-- `src/`: rendering (`view.js`, `shaders.js`, `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `src/structures.js` for structures, `gems.js` for diamonds), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `pour`, `setTune`, `save` and `load`. It never writes to the arrays.
+- `src/`: rendering (`view.js`, `shaders.js`, `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `src/structures.js` for structures, `gems.js` for diamonds), input (`input.js`), tuning sliders (`panel.js`) and the loop (`main.js`). It reads simulation state and calls `dig`, `dump`, `water.pour`, `setTune`, `save` and `load`. It never writes to the arrays.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `vehicle.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -36,7 +41,7 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 - 256 x 256 columns, 0.25 m each (a 64 m square). Units are metres, m3 and seconds.
 - Each column holds rock (fixed), packed soil, loose soil and water, in that order from the bottom.
 - `ground` is a cache of rock + packed + loose. Update it with any layer you change.
-- Clay is part of packed soil: `clay` says how much of `packed`, from the bottom, is clay nobody has dug. Anything that takes packed soil calls `trimClay()`. It digs slower with the dig tool. Once dug it is ordinary loose soil. `seam` is the clay's original top, used only to draw bands on cut walls.
+- Clay is part of packed soil: `clay` says how much of `packed`, from the bottom, is clay nobody has dug. Take packed soil with `take()`, which keeps that true. It digs slower with the dig tool. Once dug it is ordinary loose soil. `seam` is the clay's original top, used only to draw bands on cut walls.
 - On a map with `standing` set (Big Dig), firm soil holds at any steepness, so cut walls and ramps do not collapse. Loose soil still slides.
 - Diamonds (`gems`) are fixed in the rock. Soil only covers or uncovers them.
 - Ground more than 1.6 m above a point on the dozer (`FEEL.blade.bank`) is a wall: it pushes back sideways and gives no grip. On `standing` maps the blade stops at a firm bank that tall instead of cutting it.

@@ -3,7 +3,8 @@ import assert from 'node:assert';
 import { flat, N, C, AREA } from './sim.js';
 import { FEEL } from './feel.js';
 import { SCENARIOS } from './scenarios.js';
-import { loadPhysics, Dozer } from './vehicle.js';
+import { loadPhysics } from './tracked.js';
+import { Dozer } from './dozer.js';
 import { clearPitch, abovePitch } from './camera.js';
 
 await loadPhysics();
@@ -32,7 +33,7 @@ test('clay: is never more than the firm soil it is part of, whatever takes that 
   const s = flat(6), whole = () => s.clay.every((c, k) => c >= 0 && c <= s.packed[k]);
   s.clay.fill(4); // under 1 m of dirt
   s.dig(20, 20, 3, 2); assert.ok(whole(), 'dig');
-  s.lowerBlade(35, 40, 0, 4.2); for (let i = 1; i < 60; i++) { s.moveBlade(35 + i * 0.05, 40, 0, 4.2); s.step(); books(s, i); }
+  s.blade.lower(35, 40, 0, 4.2); for (let i = 1; i < 60; i++) { s.blade.moveTo(35 + i * 0.05, 40, 0, 4.2); s.step(); books(s, i); }
   assert.ok(whole(), 'blade');
   for (let i = 0; i < 300; i++) s.step(); // the steep bank crumbles
   assert.ok(whole(), 'crumbling'); books(s, 'end');
@@ -117,7 +118,7 @@ test('camera: zoomed in low by hand, it stays above ground', () => {
 });
 
 test('big dig: a tick fits the frame budget in a deep, wet, busy pit', () => {
-  const s = map.build(); shaft(s, 32, 28, 12); s.pour(32, 28, 9, 2);
+  const s = map.build(); shaft(s, 32, 28, 12); s.water.pour(32, 28, 9, 2);
   for (let k = 0; k < 40; k++) s.dump(12 + k * 0.2, 20, 2, 10);
   const d = new Dozer(s, map.start), times = [];
   for (let i = 0; i < 240; i++) {
