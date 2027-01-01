@@ -28,9 +28,10 @@ function sheet(nu, nv, at, clods, squash = 1) {
   return g;
 }
 
-// light: from photo.js.
+// light: from photo.js. defines: BELT for instanced heaps, which need the uniform `passed`, and UPRIGHT if its sides show.
+export const heapMaterial = (light, defines = {}, uniforms = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: carriedVertex, fragmentShader: carriedFragment, uniforms: { ...light, ...uniforms }, defines, side: THREE.DoubleSide });
 export function createHeap(parent, geometry, light) {
-  const m = new THREE.Mesh(geometry, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: carriedVertex, fragmentShader: carriedFragment, uniforms: light, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(geometry, heapMaterial(light));
   m.renderOrder = 2; m.castShadow = true; parent.add(m); return m;
 }
 
@@ -53,4 +54,14 @@ export function bucketHeap(length, width) {
     const x = (u - 0.5) * length, z = (v - 0.5) * width, rim = (1 - (2 * u - 1) ** 4) * (1 - (2 * v - 1) ** 4);
     return [x, rim * (0.55 + 0.45 * Math.cos((u - 0.5) * 2.6) * Math.cos((v - 0.5) * 2.6)) + 0.5 * lumps(x + 3, z + 7) * rim, z];
   }, 16, 2.5);
+}
+
+// A heap on a conveyor, half a metre across and high. It sinks into the belt at the edges.
+export function beltHeap() {
+  return sheet(12, 12, (u, v) => { const x = u - 0.5, z = v - 0.5; return [x, Math.max(-0.2, 0.5 - 2.4 * (x * x + z * z)) + 0.16 * lumps(x * 2 + 2, z * 2 + 8), z]; }, 5);
+}
+// The top of the soil in a silo: a low mound where it is poured in. Height 0 is its average, so the level is still right.
+export function siloHeap(length, width) {
+  const at = (u, v) => 0.34 * Math.cos((u - 0.5) * Math.PI) * Math.cos((v - 0.5) * Math.PI) - 0.34 * 4 / Math.PI ** 2;
+  return sheet(24, 24, (u, v) => { const x = (u - 0.5) * length, z = (v - 0.5) * width; return [x, at(u, v) + 0.16 * lumps(x + 4, z + 1), z]; }, 26);
 }

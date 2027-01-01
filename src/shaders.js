@@ -109,14 +109,25 @@ ${sunshine}void main(){
 // Soil held by a machine: see heap.js. q is its own metres, so that the grain moves with the machine.
 export const carriedVertex = common + `
 in vec3 position,normal; uniform mat4 modelMatrix; out vec3 p,q,nrm;
-void main(){ mat3 m=mat3(modelMatrix); q=position*vec3(length(m[0]),length(m[1]),length(m[2])); nrm=transpose(inverse(m))*normal;
-  p=(modelMatrix*vec4(position,1)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1); }`;
+#ifdef BELT
+in mat4 instanceMatrix; uniform float passed; // heaps that have left the belt, so that each keeps its own grain as it goes
+#endif
+void main(){ mat4 to=modelMatrix; float own=0.;
+#ifdef BELT
+  to=modelMatrix*instanceMatrix; own=mod(float(gl_InstanceID)-passed,97.)*3.7;
+#endif
+  mat3 m=mat3(to); q=position*vec3(length(m[0]),length(m[1]),length(m[2]))+vec3(own,0,0); nrm=inverse(transpose(m))*normal;
+  p=(to*vec4(position,1)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1); }`;
 
 export const carriedFragment = common + develop + `
 in vec3 p,q,nrm; out vec4 o;
 ${grain}${sunshine}void main(){
   vec3 loose=sand==1?vec3(.79,.745,.66):photo==1?vec3(.64,.52,.39):vec3(.74,.48,.27), damp=sand==1?vec3(.56,.47,.37):photo==1?vec3(.45,.33,.25):vec3(.55,.30,.16);
-  vec3 a=vec3(crumbs(q*1.6,0.),crumbs(q*1.6+vec3(.06,0,0),0.),crumbs(q*1.6+vec3(0,0,.06),0.)), n=normalize(normalize(nrm)+vec3(a.x-a.y,0,a.x-a.z)*1.6);
+  float steep=0.;
+#ifdef UPRIGHT
+  steep=smoothstep(.72,.45,abs(normalize(nrm).y)); // soil seen through the side of a silo
+#endif
+  vec3 a=vec3(crumbs(q*1.6,steep),crumbs(q*1.6+vec3(.06,0,0),steep),crumbs(q*1.6+vec3(0,0,.06),steep)), n=normalize(normalize(nrm)+vec3(a.x-a.y,0,a.x-a.z)*1.6);
   float g=.5+(a.x-.5)*.6+(noise(q.xz*25.)-.5)*.5;
   vec3 c=mix(loose,damp,smoothstep(.45,.75,noise(q.xz*2.6+q.y*2.+4.))*.55)*(.78+.44*g); // freshly dug: some of it still damp
   float lit=max(dot(n,sun),0.)*(photo==1?sunlit(n):1.);
@@ -153,6 +164,8 @@ in vec3 l; in float id; out vec4 o; void main(){vec2 d=gl_PointCoord*2.-1.; floa
 
 // ---------- the lawn around the land: see grounds.js. Far off it fades into the one the photograph has behind everything.
 // kind: 1 for the bank cut at the edge of the land, and how worn the grass is.
+// The photo look's grass in the brighter green of the plain look.
+export const PLAIN_GRASS = 'vec3(.717,.905,.548)';
 const farLawn = `vec3 turfAt(vec2 g){return mix(vec3(.135,.19,.055),vec3(.235,.275,.09),noise(g*.03)*.6+noise(g*.09)*.4);}
 `;
 export const lawnVertex = `precision highp float; in vec3 position,normal; in vec2 kind; uniform mat4 projectionMatrix,viewMatrix; out vec3 p,nrm; out vec2 k; void main(){p=position;nrm=normal;k=kind;gl_Position=projectionMatrix*viewMatrix*vec4(p,1);}`;
@@ -169,15 +182,15 @@ ${grain}${farLawn}${develop}void main(){
   float lit=max(dot(n,sun),0.)*l; vec3 glow=photo==1?vec3(.46,.50,.58)*(.6+.4*n.y)+vec3(1.16,1.,.78)*lit:vec3(.42,.48,.58)*(.65+.35*n.y)+vec3(1.12,1.02,.84)*lit*.95;
   if(k.x>.5){ // earth, where the land has been dug away from the lawn
     float bed=noise(vec2((p.x+p.z)*.8,p.y*5.)); o=vec4(develop(pow((photo==1?vec3(.45,.33,.25):vec3(.55,.30,.16))*(.7+.3*bed+.1*sin(p.y*7.+bed*2.))*glow,vec3(.95))),1); return; }
-  vec3 c=turfAt(p.xz);
+  vec3 c=turfAt(p.xz); float green=1.;
   c*=1.+near*(noise(p.xz*3.)*.9+noise(p.xz*vec2(9.,7.))*.9-.85);
   if(sand==1) c=mix(c,vec3(.56,.47,.31),smoothstep(.45,.75,noise(p.xz*.8)*.55+noise(p.xz*3.1)*.3+.35*(1.-out_/7.))*smoothstep(7.,1.,out_)*.8); // sand kicked over the edge
   vec2 g=mat2(turned.x,turned.y,-turned.y,turned.x)*m+W*.5; // the park's own directions
   float way=abs(g.y+215.+38.*sin(g.x*.0085+.6)), edge=noise(p.xz*.35)*3.; // a worn path, past the swings
-  c=mix(c,vec3(.36,.29,.19)*(.8+.4*noise(p.xz*1.3)),1.-smoothstep(11.,15.,way+edge));
-  if(sand==1){ vec2 d=p.xz-vec2(-135.,-45.); c=mix(c,vec3(.27,.19,.12)*(.75+.5*noise(p.xz*.6)),1.-smoothstep(26.,34.,length(d*vec2(1.,.9))+noise(p.xz*.13)*12.)); } // a dirt lot, over there
+  float path=1.-smoothstep(11.,15.,way+edge); green-=path; c=mix(c,vec3(.36,.29,.19)*(.8+.4*noise(p.xz*1.3)),path);
+  if(sand==1){ vec2 d=p.xz-vec2(-135.,-45.); float lot=1.-smoothstep(26.,34.,length(d*vec2(1.,.9))+noise(p.xz*.13)*12.); green*=1.-lot; c=mix(c,vec3(.27,.19,.12)*(.75+.5*noise(p.xz*.6)),lot); } // a dirt lot, over there
   float slope=mix(1.,max(dot(n,sun),0.)/sun.y,smoothstep(1.,.98,n.y));
-  if(photo==1) c*=mix(vec3(.30,.34,.42),vec3(1),l*slope); else c=pow(c*1.5*mix(.5,1.,l*slope),vec3(1./2.2));
+  if(photo==1) c*=mix(vec3(.30,.34,.42),vec3(1),l*slope); else c=pow(pow(c*1.5,vec3(1./2.2))*mix(vec3(.8),${PLAIN_GRASS},green)*glow,vec3(.88)); // lit like the land, and as green
   if(sand==0&&out_<34.){ // beside a dirt lot it is the same grass as on the land, and worn where that is
     float v=noise(p.xz*5.)*.6+noise(p.xz*17.)*.4, bare=smoothstep(.3,.6,k.y+(noise(p.xz*.5)-.5)*.5+(noise(p.xz*2.1)-.5)*.25);
     vec3 own=mix(photo==1?vec3(.40,.46,.27):vec3(.40,.56,.20),photo==1?vec3(.50,.44,.37):vec3(.55,.42,.28),bare)*(.82+.36*v);

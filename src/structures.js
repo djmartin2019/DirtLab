@@ -1,16 +1,17 @@
 // Draws the sim's structures. Rebuilt only when the list changes, which is when the map does.
 import * as THREE from 'three';
-import { soilPaint } from './parts.js';
+import { beltHeap, heapMaterial, siloHeap } from './heap.js';
 import { deckCorners, beltPoint, strips } from '../structures.js';
 
 const STEEL = 0x8b9097, FRAME = 0xd2452d, POST = 0x5c6067, RUBBER = 0x24262a;
 const BAR = 0.28; // spacing of the grating, metres
 
-// ghost: draw see-through, for a piece that is about to be placed.
-export function createStructures(scene, ghost = false) {
+// light: from photo.js. Without it they are drawn see-through, for a piece that is about to be placed.
+export function createStructures(scene, light = null) {
+  const ghost = !light;
   const group = new THREE.Group(); scene.add(group);
   const paint = color => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...(ghost && { transparent: true, opacity: 0.55, depthWrite: false }) });
-  const mats = { steel: paint(STEEL), frame: paint(FRAME), post: paint(POST), rubber: paint(RUBBER), soil: ghost ? paint(0xb5713f) : soilPaint };
+  const mats = { steel: paint(STEEL), frame: paint(FRAME), post: paint(POST), rubber: paint(RUBBER), soil: ghost ? paint(0xb5713f) : heapMaterial(light, { UPRIGHT: 1 }) };
   const add = (parent, geometry, material) => { const m = new THREE.Mesh(geometry, material); m.renderOrder = 2; m.castShadow = m.receiveShadow = !ghost; parent.add(m); return m; };
 
   function drawDeck(d) {
@@ -47,9 +48,10 @@ export function createStructures(scene, ghost = false) {
     bars.renderOrder = 2; bars.frustumCulled = false; bars.castShadow = bars.receiveShadow = !ghost; group.add(bars);
     for (const s of [-1, 1]) add(group, new THREE.BoxGeometry(l + 0.2, 0.07, 0.12).translate(x, y + 0.05, z + s * w / 2), mats.frame);
     const moving = (geometry, material, n) => { const m = new THREE.InstancedMesh(geometry, material, n); m.renderOrder = 2; m.frustumCulled = false; m.castShadow = m.receiveShadow = !ghost; group.add(m); return m; };
-    running.push({ b, index, turns: b.spans.map(d => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.atan2(d.sin, d.cos), Math.atan2(d.to[1] - d.from[1], d.run), 'YZX'))),
+    const passed = { value: 0 };
+    running.push({ b, index, passed, phase: 0, turns: b.spans.map(d => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.atan2(d.sin, d.cos), Math.atan2(d.to[1] - d.from[1], d.run), 'YZX'))),
       cleats: moving(new THREE.BoxGeometry(0.06, 0.06, b.width - 0.2), mats.steel, Math.round(b.length / 0.5)),
-      heaps: moving(new THREE.SphereGeometry(0.5, 8, 5), mats.soil, Math.round(b.length / 0.5)) });
+      heaps: moving(beltHeap(), ghost ? mats.soil : heapMaterial(light, { BELT: 1 }, { passed }), Math.round(b.length / 0.5)) });
   }
   // A bin with an open top, a funnel under it, and a slot on each long side that shows how full it is.
   let bins = [];
@@ -62,8 +64,7 @@ export function createStructures(scene, ghost = false) {
     }
     const funnel = new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2 * 0.6, s.floor - s.bottom, 4, 1, true).rotateY(Math.PI / 4).scale(s.l, 1, s.w).translate(s.x, (s.floor + s.bottom) / 2, s.z);
     add(group, funnel, mats.post);
-    const box = (l, w) => add(group, new THREE.BoxGeometry(l, 1, w).translate(0, 0.5, 0), mats.soil);
-    bins.push({ s, index, level: box(s.l - 0.12, s.w - 0.12), gauge: box(s.l + 0.18, 0.5) });
+    bins.push({ s, index, level: add(group, siloHeap(s.l - 0.12, s.w - 0.12), mats.soil), gauge: add(group, new THREE.BoxGeometry(s.l + 0.18, 1, 0.5).translate(0, 0.5, 0), mats.soil) });
     const door = add(group, new THREE.BoxGeometry(s.l * 0.62, 0.08, s.w * 0.62).translate(0, 0, 0), mats.frame);
     bins[bins.length - 1].door = door;
   }
@@ -71,11 +72,14 @@ export function createStructures(scene, ghost = false) {
   function run(sim) {
     for (const { s, index, level, gauge, door } of bins) {
       const o = sim.silos[index], h = o.held / (s.l * s.w); // level sides: the height is the volume held
-      for (const m of [level, gauge]) { m.visible = h > 0.01; m.position.set(s.x, s.floor + 0.02, s.z); m.scale.y = h || 1; }
+      level.visible = gauge.visible = h > 0.01;
+      level.position.set(s.x, s.floor + 0.02 + h, s.z); level.scale.y = Math.min(1, h / 0.4) || 1; // flat when there is little of it
+      gauge.position.set(s.x, s.floor + 0.02, s.z); gauge.scale.y = h || 1;
       door.position.set(s.x + (o.open ? s.l * 0.62 : 0), s.bottom, s.z); // slides aside
     }
-    for (const { b, index, turns, cleats, heaps } of running) {
-      const m = sim.machines[index], gap = b.length / m.slots.length;
+    for (const r of running) {
+      const { b, index, turns, cleats, heaps } = r, m = sim.machines[index], gap = b.length / m.slots.length;
+      if (m.phase < r.phase) r.passed.value = (r.passed.value + 1) % 97; r.phase = m.phase;
       m.slots.forEach((v, i) => {
         const p = beltPoint(b, (i + m.phase) * gap), h = Math.sqrt(v / 0.1); // a full load is 0.1 m3
         spot.set(p.x, p.y, p.z);
