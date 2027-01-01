@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { FEEL } from '../feel.js';
 import { solveArm } from '../excavator.js';
-import { YELLOW, DARK, STEEL, GLASS, SOIL, part, box, createTracks } from './parts.js';
+import { createHeap, bucketHeap } from './heap.js';
+import { YELLOW, DARK, STEEL, GLASS, part, box, createTracks } from './parts.js';
 
 const TIP_OUT = 2; // radians the bucket turns to empty
 
-export function createExcavator(scene, sim, excavator) {
+export function createExcavator(scene, sim, excavator, light) {
   const { boom, stick, foot, wrist, capacity, bucket: { length, width } } = FEEL.excavator;
   const body = new THREE.Group(), house = new THREE.Group(); scene.add(body); body.add(house);
   const tracks = createTracks(body, FEEL.excavator);
@@ -31,7 +32,7 @@ export function createExcavator(scene, sim, excavator) {
   for (const s of [-1, 1]) { box(bucket, STEEL, [0, mid, s * (width / 2 - 0.03)], [length, deep, 0.06]); box(bucket, STEEL, [s * (length / 2 - 0.03), mid, 0], [0.06, deep, width]); }
   box(bucket, STEEL, [0, -0.13, 0], [0.18, 0.3, width]);      // hanger
   for (const z of [-0.36, -0.12, 0.12, 0.36]) box(bucket, DARK, [-length / 2 - 0.08, floor + 0.06, z * width], [0.24, 0.1, 0.12]); // teeth
-  const soil = part(bucket, new THREE.BoxGeometry(length - 0.14, 1, width - 0.14).translate(0, 0.5, 0), SOIL); soil.position.y = floor + 0.08;
+  const soil = createHeap(bucket, bucketHeap(length - 0.1, width - 0.1), light);
 
   function place() {
     const { swing, r, y, curl } = excavator.arm, a = solveArm(r, y), full = Math.min(1, sim.scoop.load / capacity);
@@ -42,7 +43,7 @@ export function createExcavator(scene, sim, excavator) {
       lower.position.set(foot.x + Math.cos(a.boom) * boom, foot.y + Math.sin(a.boom) * boom, 0); lower.rotation.z = a.stick;
     }
     bucket.position.set(r, y + wrist, 0); bucket.rotation.z = curl * TIP_OUT;
-    soil.visible = full > 0.02; soil.scale.y = full * deep || 1;
+    soil.visible = full > 0.02; soil.position.y = floor + 0.08 + full * (deep - 0.12); soil.scale.y = 0.06 + full * 0.34; // levels up, and heaps over the rim
   }
   return { place };
 }

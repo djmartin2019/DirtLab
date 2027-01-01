@@ -111,7 +111,7 @@ test('excavator: undo in the middle of a dig replays exactly', () => {
 });
 
 test('excavator: rough use stays upright, on the map and balanced, and flip keeps the books', () => {
-  const s = SCENARIOS[0].build(), e = new Excavator(s, { x: 38, z: 30, heading: 0 });
+  const s = SCENARIOS.find(m => m.id === 'yard').build(), e = new Excavator(s, { x: 38, z: 30, heading: 0 });
   for (let i = 0; i < 1800; i++) {
     const a = i / 40; e.step({ drive: Math.sign(Math.sin(i / 170)), turn: Math.sign(Math.sin(i / 90)), aim: { x: 32 + Math.cos(a) * 20, z: 32 + Math.sin(a * 0.7) * 20 }, dig: i % 200 < 130 });
     if (i % 200 === 190) e.empty();

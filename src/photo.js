@@ -22,7 +22,7 @@ export function createPhoto(renderer, scene, camera) {
   scene.add(sun, sun.target, sky);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   // For the land's shaders, which light themselves.
-  const light = { photo: { value: 1 }, sun: { value: new THREE.Vector3() }, shadowMap: { value: null }, shadowMatrix: { value: sun.shadow.matrix } };
+  const light = { photo: { value: 1 }, sand: { value: 0 }, sun: { value: new THREE.Vector3() }, shadowMap: { value: null }, shadowMatrix: { value: sun.shadow.matrix } };
   function dress() {
     const l = settings.on ? WARM : PLAIN;
     light.photo.value = settings.on ? 1 : 0; light.sun.value.copy(l.sun).normalize();
@@ -37,7 +37,7 @@ export function createPhoto(renderer, scene, camera) {
   const full = target({ samples: (devicePixelRatio || 1) < 2 ? 4 : 0, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
   const small = target({ depthBuffer: false }), soft = target({ depthBuffer: false });
   const shared = { scene: { value: full.texture }, depth: { value: full.depthTexture }, planes: { value: new THREE.Vector2() }, unproject: { value: new THREE.Matrix4() },
-    eye: { value: camera.position }, focus: { value: 1 }, dist: { value: 1 }, most: { value: 0 }, sharp: { value: feel.sharp }, falloff: { value: feel.falloff }, size: { value: new THREE.Vector2() } };
+    eye: { value: camera.position }, focus: { value: 1 }, dist: { value: 1 }, most: { value: 0 }, sharp: { value: feel.sharp }, falloff: { value: feel.falloff }, floorY: { value: -1.2 }, size: { value: new THREE.Vector2() } };
   const pass = (fragmentShader, uniforms = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: screenVertex, fragmentShader, uniforms: { ...shared, ...uniforms }, depthTest: false, depthWrite: false });
   const soften = pass(softenFragment), gather = pass(gatherFragment, { small: { value: small.texture } }), print = pass(printFragment, { soft: { value: soft.texture } });
   const sheet = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)));
@@ -62,5 +62,10 @@ export function createPhoto(renderer, scene, camera) {
     if (shared.most.value > 0) { run(soften, small); run(gather, soft); }
     run(print, null);
   }
-  return { settings, light, render };
+  // For a map in a box (see scenarios.js) the sun's shadows also cover the boards and the grass beside them.
+  function setting(box) {
+    const reach = box ? 60 : 48; light.sand.value = box ? 1 : 0; shared.floorY.value = box ? box.lawn : -1.2;
+    Object.assign(sun.shadow.camera, { left: -reach, right: reach, bottom: 8 - reach, top: reach - 8 }); sun.shadow.camera.updateProjectionMatrix();
+  }
+  return { settings, light, render, setting };
 }

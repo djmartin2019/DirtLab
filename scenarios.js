@@ -164,9 +164,36 @@ function bigDig() {
   }, [], [], { gems, standing: true });
 }
 
+// A park sandbox with a timber edge. Nearly level sand, with a heap to push, a hole somebody began, and the soft
+// bumps left by earlier games. BOX: height of the lawn outside, and of the top of the boards.
+const BOX = { lawn: 2.5, top: 7 };
+function sandbox() {
+  const lumps = Array.from({ length: 70 }, (_, n) => ({ x: n * 0.618034 % 1 * 64, z: n * 0.754878 % 1 * 64, r: 3 + n * 0.569840 % 1 * 5, h: (n * 0.381966 % 1 - 0.45) * 0.55 })); // spread evenly, with no pattern to spot
+  // A child's shoe prints, 18 cm long in the park, walking in from the left to the hole and turning to leave.
+  const steps = Array.from({ length: 8 }, (_, n) => { const a = -0.28 + n * 0.05, side = n % 2 ? 1 : -1; return { x: 5 + n * 5.2 - Math.sin(a) * side * 1.3, z: 54 - n * 2 + Math.cos(a) * side * 1.3, a }; });
+  const shoe = (x, z) => {
+    let deep = 0;
+    for (const s of steps) {
+      const dx = x - s.x, dz = z - s.z, l = dx * Math.cos(s.a) + dz * Math.sin(s.a), w = dz * Math.cos(s.a) - dx * Math.sin(s.a);
+      deep = Math.max(deep, ease((1 - Math.hypot((l - 0.75) / 1.5, w / 0.95)) * 3), ease((1 - Math.hypot((l + 1.35) / 0.95, w / 0.75)) * 3)); // sole, heel
+    }
+    return deep;
+  };
+  return build((x, z) => {
+    const inside = ease((Math.min(x, z, 63.75 - x, 63.75 - z) - 1) / 5);
+    let h = 5 - 0.3 * shoe(x, z);
+    for (const l of lumps) h += inside * l.h * bump(Math.hypot(x - l.x, z - l.z), l.r);
+    h += 0.9 * bump(Math.hypot(x - 12, z - 14), 8);                             // an old castle, rained flat
+    const hole = Math.hypot(x - 45, z - 25);
+    h -= 1.7 * ease((7 - hole) / 3.5);
+    return { h, rock: 0.5, loose: cone(x, z, 32, 29, 2.4) + cone(x, z, 53.5, 19, 1.3), bare: hole < 5.5 };
+  });
+}
+
 const NEAR = Math.PI / 2; // heading toward the viewer. -NEAR faces away
-// start: the dozer. digger: the excavator.
+// start: the dozer. digger: the excavator. box: the map is a sandbox with a park around it, see src/sandbox.js.
 export const SCENARIOS = [
+  { id: 'sandbox', name: 'Sandbox', hint: 'It is summer and the sandbox is all yours. Dig something.', start: { x: 21, z: 34, heading: 0 }, digger: { x: 41, z: 37, heading: -NEAR }, view: { y: 4, z: 30, dist: 78 }, box: BOX, build: sandbox },
   { id: 'yard', name: 'Pond and pit', hint: 'Dig through the bank between the pond and the ditch.', start: FEEL.dozer.start, digger: { x: 16, z: 40, heading: 0 }, build: yard },
   { id: 'hillside', name: 'Hillside', hint: 'Drive up the track, then cut a new bench of your own into the slope.', start: { x: 26, z: 55, heading: Math.PI }, digger: { x: 31, z: 51, heading: Math.PI }, build: hillside },
   { id: 'ravine', name: 'Ravine', hint: 'Ford the stream, fill the narrow neck to cross it, or block it and see where the water goes.', start: { x: 16, z: 34, heading: 0 }, digger: { x: 13, z: 40, heading: 0 }, build: ravine },

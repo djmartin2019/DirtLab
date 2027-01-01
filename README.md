@@ -35,10 +35,11 @@ npm run dev
 
 Then open the address it prints, usually <http://localhost:5173>.
 
-## Seven places to dig
+## Eight places to dig
 
 | Map | What's there |
 |---|---|
+| **Sandbox** | A sandbox in the park, with a timber edge and sand to dig. |
 | **Pond and pit** | A pond on a hill, a pit below, and one bank between them. |
 | **Hillside** | A long slope with a track up it, and room to cut your own. |
 | **Ravine** | A stream in a gully. Ford it, fill it or block it. |

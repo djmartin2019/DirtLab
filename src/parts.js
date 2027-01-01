@@ -3,8 +3,12 @@ import * as THREE from 'three';
 
 export const YELLOW = 0xffc414, DARK = 0x2b2b2d, STEEL = 0x55565a, GLASS = 0x20343f, SOIL = 0xc9905c;
 
+// Soil that something is carrying. One material, so that view.dress() can make it sand.
+export const soilPaint = new THREE.MeshLambertMaterial({ color: SOIL });
+export const soilColor = sand => soilPaint.color.set(sand ? 0xd6c8ac : SOIL);
+
 export const part = (parent, geometry, color) => {
-  const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color })); m.renderOrder = 2; m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+  const m = new THREE.Mesh(geometry, color.isMaterial ? color : new THREE.MeshLambertMaterial({ color })); m.renderOrder = 2; m.castShadow = m.receiveShadow = true; parent.add(m); return m;
 };
 export const box = (parent, color, [x, y, z], [w, h, d]) => part(parent, new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 

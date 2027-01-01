@@ -4,10 +4,13 @@
 // vertex finds its column from gl_VertexID, so the geometry itself never changes.
 import { N, C } from '../sim.js';
 
+const grain = `float hash(vec2 v){v=fract(v*vec2(123.34,345.45));v+=dot(v,v+34.3);return fract(v.x*v.y);}
+float noise(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+`;
 const common = `precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 uniform mat4 projectionMatrix,viewMatrix; uniform vec3 cameraPosition;
 uniform sampler2D H,M,S; uniform int wall,water,bands; uniform vec3 cur;
-uniform int photo; uniform vec3 sun; uniform sampler2DShadow shadowMap; uniform mat4 shadowMatrix; // from photo.js
+uniform int photo,sand; uniform vec3 sun; uniform sampler2DShadow shadowMap; uniform mat4 shadowMatrix; // from photo.js
 const int N=${N}; const float C=${C};
 `;
 
@@ -42,26 +45,32 @@ export const landShadowFragment = `precision highp float; out vec4 o; void main(
 const develop = `vec3 develop(vec3 c){return photo==1?pow(max(c,0.),vec3(2.2)):c;}
 `;
 
+// crumbs: clumps, crumbs and grains, 0 to 1. sunlit: share of the sun that reaches p.
+const sunshine = `float clumps(vec2 q){return noise(q*1.7)*.45+noise(q*4.3)*.35+noise(q*10.)*.2;}
+float crumbs(vec3 q,float steep){return mix(clumps(q.xz),clumps(vec2(q.x+q.z,q.y*1.3)),steep);} // on a steep face the grain runs up it, or it would smear
+// Light from the sky. Sand throws some of its own back into the shade, so that stays warm.
+vec3 ambient(){return sand==1?vec3(.52,.495,.47):vec3(.46,.50,.58);}
+float sunlit(vec3 n){ // share of the sun that gets here, softened at the edge
+  vec3 s=(shadowMatrix*vec4(p+n*.09,1)).xyz; float t=1.2/float(textureSize(shadowMap,0).x), l=0.;
+  for(int i=0;i<4;i++) l+=texture(shadowMap,vec3(s.xy+(vec2(i%2,i/2)-.5)*t*1.6,s.z-.0006)); // each is already a blend of four
+  return l/4.;
+}
+`;
+
 export const landFragment = common + develop + `
 in vec3 p; in vec4 mat; in float depth,shade,top,seam; in vec3 nrm; out vec4 o;
-float hash(vec2 v){v=fract(v*vec2(123.34,345.45));v+=dot(v,v+34.3);return fract(v.x*v.y);}
-float noise(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-// What the ground is made of at this height, on a map with clay: dirt, then bands of clay, then rock.
+${grain}// What the ground is made of at this height, on a map with clay: dirt, then bands of clay, then rock.
 vec3 layers(){
   float wob=noise(vec2((p.x+p.z)*.5,p.y*2.))-.5, d=seam-p.y+wob*.5;
   if(p.y<top+.03) return vec3(.47,.47,.50)*(.8+.4*noise(vec2((p.x+p.z)*.8,p.y*5.)));
   vec3 c=d<0.?vec3(.55,.30,.16): d<3.5?vec3(.66,.27,.16): d<6.?vec3(.80,.66,.45): d<9.5?vec3(.52,.36,.40): vec3(.30,.27,.27);
   return c*(.88+.12*sin(p.y*9.+wob*3.)+.12*wob);
 }
-float sunlit(vec3 n){ // share of the sun that gets here, softened at the edge
-  vec3 s=(shadowMatrix*vec4(p+n*.09,1)).xyz; float t=1.2/float(textureSize(shadowMap,0).x), l=0.;
-  for(int i=0;i<4;i++) l+=texture(shadowMap,vec3(s.xy+(vec2(i%2,i/2)-.5)*t*1.6,s.z-.0006)); // each is already a blend of four
-  return l/4.;
-}
-void main(){
+${sunshine}void main(){
   vec3 n=normalize(nrm);
   vec3 turf=vec3(.40,.56,.20), packed=vec3(.55,.30,.16), loose=vec3(.74,.48,.27), rock=vec3(.47,.47,.50);
   if(photo==1){ turf=vec3(.40,.46,.27); packed=vec3(.45,.33,.25); loose=vec3(.64,.52,.39); rock=vec3(.50,.49,.47); }
+  if(sand==1){ turf=vec3(.73,.68,.59); loose=vec3(.79,.745,.66); packed=vec3(.56,.47,.37); rock=vec3(.55,.53,.50); }
   if(water==1){
     if(wall==0&&depth<.004) discard;
     vec3 v=normalize(cameraPosition-p); float f=pow(1.-max(dot(n,v),0.),4.);
@@ -72,6 +81,12 @@ void main(){
     a*=smoothstep(0.,.03,depth); o=vec4(develop(c)*a,a); return;
   }
   vec3 c; float g=noise(p.xz*5.)*.6+noise(p.xz*17.)*.4;
+  if(sand==1&&wall==0){ // clumps, crumbs and grains: bumps the sun can catch, not only colours
+    float near=clamp(70./distance(cameraPosition,p),0.,1.), rough=.35+.65*mat.b;
+    float steep=smoothstep(.72,.45,n.y); vec3 a=vec3(crumbs(p,steep),crumbs(p+vec3(.05,0,0),steep),crumbs(p+vec3(0,0,.05),steep));
+    n=normalize(n+vec3(a.x-a.y,0,a.x-a.z)*1.5*rough*near);
+    g=.5+(a.x-.5)*.35+(noise(mix(p.xz,vec2(p.x+p.z,p.y),step(.5,steep))*23.)-.5)*.5*near;
+  }
   if(wall==1){ // cutaway: strata from the layer heights
     if(bands==1){ o=vec4(develop(pow(layers()*.85,vec3(.95))),1); return; }
     float rockTop=top, bed=noise(vec2((p.x+p.z)*.8,p.y*5.));
@@ -83,10 +98,28 @@ void main(){
   if(bands==1){ // a cut wall is one tall triangle from rim to floor: colour it by height, not by what is at its ends
     float flatness=abs(normalize(cross(dFdx(p),dFdy(p))).y); c=mix(layers()*(.82+.36*g),c,smoothstep(.4,.65,flatness)); }
   float lit=max(dot(n,sun),0.);
-  if(photo==1) c*=vec3(.46,.50,.58)*(.6+.4*n.y)+vec3(1.16,1.0,.78)*lit*sunlit(n);
+  if(photo==1) c*=ambient()*(.6+.4*n.y)+vec3(1.16,1.0,.78)*lit*sunlit(n);
   else c*=vec3(.42,.48,.58)*(.65+.35*n.y)+vec3(1.12,1.02,.84)*lit*(1.-smoothstep(.02,.35,shade))*.95;
   c=mix(c,c*vec3(.55,.6,.62),smoothstep(.0,.05,depth));
   if(cur.z>0.){float d=abs(distance(p.xz,cur.xy)-cur.z); c=mix(vec3(1),c,smoothstep(.05,.13,d));}
+  o=vec4(develop(pow(c,vec3(.88))),1);
+}`;
+
+// Soil held by a machine: see heap.js. q is its own metres, so that the grain moves with the machine.
+export const carriedVertex = common + `
+in vec3 position,normal; uniform mat4 modelMatrix; out vec3 p,q,nrm;
+void main(){ mat3 m=mat3(modelMatrix); q=position*vec3(length(m[0]),length(m[1]),length(m[2])); nrm=transpose(inverse(m))*normal;
+  p=(modelMatrix*vec4(position,1)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1); }`;
+
+export const carriedFragment = common + develop + `
+in vec3 p,q,nrm; out vec4 o;
+${grain}${sunshine}void main(){
+  vec3 loose=sand==1?vec3(.79,.745,.66):photo==1?vec3(.64,.52,.39):vec3(.74,.48,.27), damp=sand==1?vec3(.56,.47,.37):photo==1?vec3(.45,.33,.25):vec3(.55,.30,.16);
+  vec3 a=vec3(crumbs(q*1.6,0.),crumbs(q*1.6+vec3(.06,0,0),0.),crumbs(q*1.6+vec3(0,0,.06),0.)), n=normalize(normalize(nrm)+vec3(a.x-a.y,0,a.x-a.z)*1.6);
+  float g=.5+(a.x-.5)*.6+(noise(q.xz*25.)-.5)*.5;
+  vec3 c=mix(loose,damp,smoothstep(.45,.75,noise(q.xz*2.6+q.y*2.+4.))*.55)*(.78+.44*g); // freshly dug: some of it still damp
+  float lit=max(dot(n,sun),0.)*(photo==1?sunlit(n):1.);
+  c*=photo==1?ambient()*(.6+.4*n.y)+vec3(1.16,1.0,.78)*lit:vec3(.42,.48,.58)*(.65+.35*n.y)+vec3(1.12,1.02,.84)*lit*.95;
   o=vec4(develop(pow(c,vec3(.88))),1);
 }`;
 
@@ -94,8 +127,29 @@ export const soilVertex = common + `
 in vec3 position; uniform float px; void main(){gl_Position=projectionMatrix*viewMatrix*vec4(position,1);gl_PointSize=px/gl_Position.w;}`;
 
 export const soilFragment = common + develop + `
-out vec4 o; void main(){vec2 d=gl_PointCoord-.5; if(dot(d,d)>.25)discard; o=vec4(develop((photo==1?vec3(.67,.52,.36):vec3(.72,.46,.26))*(1.1-gl_PointCoord.y*.5)),1);}`;
+out vec4 o; void main(){vec2 d=gl_PointCoord-.5; if(dot(d,d)>.25)discard; o=vec4(develop((sand==1?vec3(.83,.78,.68):photo==1?vec3(.67,.52,.36):vec3(.72,.46,.26))*(1.1-gl_PointCoord.y*.5)),1);}`;
 
+
+// ---------- the lawn around the Sandbox map. Far off it fades into the one the photograph has behind everything.
+const farLawn = `vec3 turfAt(vec2 g){return mix(vec3(.10,.14,.045),vec3(.17,.20,.07),noise(g*.03)*.6+noise(g*.09)*.4);}
+`;
+export const lawnVertex = `precision highp float; in vec3 position; uniform mat4 projectionMatrix,viewMatrix; out vec3 p; void main(){p=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1);}`;
+export const lawnFragment = `precision highp float; precision highp int; precision highp sampler2DShadow;
+in vec3 p; out vec4 o; uniform int photo; uniform sampler2DShadow shadowMap; uniform mat4 shadowMatrix; uniform vec3 cameraPosition;
+${grain}${farLawn}void main(){
+  const float W=${(N - 1) * C}; vec2 off=max(-p.xz,p.xz-W); float out_=max(off.x,off.y);
+  if(out_<.2) discard; // the sand is in here
+  float far=length(p.xz-W*.5), near=clamp(90./distance(cameraPosition,p),0.,1.);
+  vec3 c=turfAt(p.xz);
+  c*=1.+near*(noise(p.xz*3.)*.9+noise(p.xz*vec2(9.,7.))*.9-.85);
+  c=mix(c,vec3(.52,.42,.26),smoothstep(.45,.75,noise(p.xz*.8)*.55+noise(p.xz*3.1)*.3+.35*(1.-out_/7.))*smoothstep(7.,1.,out_)*.8); // sand kicked over the edge
+  if(photo==1){
+    vec3 s=(shadowMatrix*vec4(p,1)).xyz; float l=1.;
+    if(all(greaterThan(s,vec3(0)))&&all(lessThan(s,vec3(1)))){ l=0.; for(int i=0;i<4;i++) l+=texture(shadowMap,vec3(s.xy+(vec2(i%2,i/2)-.5)*.0005,s.z-.0008)); l/=4.; }
+    c*=mix(vec3(.30,.34,.42),vec3(1),l);
+  } else c=pow(c*1.5,vec3(1./2.2));
+  float a=1.-smoothstep(170.,380.,far); o=vec4(c*a,a);
+}`;
 
 // ---------- the photograph. See photo.js.
 export const screenVertex = `precision highp float; in vec3 position; out vec2 uv; void main(){uv=position.xy*.5+.5;gl_Position=vec4(position,1);}`;
@@ -103,19 +157,17 @@ export const screenVertex = `precision highp float; in vec3 position; out vec2 u
 const darkroom = `precision highp float; precision highp sampler2D;
 in vec2 uv; out vec4 o;
 uniform sampler2D scene,depth; uniform vec2 planes,size; uniform mat4 unproject; uniform vec3 eye;
-uniform float focus,dist,most,sharp,falloff;
-float hash(vec2 v){v=fract(v*vec2(123.34,345.45));v+=dot(v,v+34.3);return fract(v.x*v.y);}
-float noise(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-// How far this point spreads, as a share of the height: blurAt() in lens.js. Below zero in front of the focus.
+uniform float focus,dist,most,sharp,falloff,floorY;
+${grain}// How far this point spreads, as a share of the height: blurAt() in lens.js. Below zero in front of the focus.
 float spread(vec2 at){
   float z=planes.x*planes.y/(planes.y-(planes.y-planes.x)*texture(depth,at).r), d=z-focus;
   return sign(d)*most*(1.-exp(-max(0.,abs(d)-sharp)/dist*falloff));
 }
-// A stand-in for the park: a lawn, a line of trees and a pale sky, all far out of focus.
+${farLawn}// A stand-in for the park: a lawn, a line of trees and a pale sky, all far out of focus.
 vec3 park(){
   vec4 q=unproject*vec4(uv*2.-1.,1,1); vec3 d=normalize(q.xyz/q.w-eye);
-  float t=(eye.y+1.2)/max(-d.y,.001); vec2 g=eye.xz+d.xz*min(t,2000.);
-  vec3 lawn=mix(vec3(.10,.14,.045),vec3(.17,.20,.07),noise(g*.03)*.6+noise(g*.09)*.4);
+  float t=(eye.y-floorY)/max(-d.y,.001); vec2 g=eye.xz+d.xz*min(t,2000.);
+  vec3 lawn=turfAt(g);
   float a=atan(d.x,d.z);
   vec3 trees=mix(vec3(.05,.08,.03),vec3(.16,.19,.08),noise(vec2(a*14.,d.y*26.))), sky=mix(vec3(.86,.78,.62),vec3(.42,.58,.74),smoothstep(.05,.6,d.y));
   vec3 up=mix(trees,sky,smoothstep(.08,.2,d.y+.06*noise(vec2(a*9.,3.))));

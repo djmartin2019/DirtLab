@@ -34,7 +34,7 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `tools.js` and `build.js`: a class for each tool in the bar.
   - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
   - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders), `prompt.js` (the button over a silo).
-  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `structures.js`, `gems.js`.
+  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `sandbox.js` (the boards, lawn and toys around the Sandbox map), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `heap.js` for the soil they carry, `structures.js`, `gems.js`.
   - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
 - `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`: headless tests. Run with `node --test`.
@@ -49,7 +49,8 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 Toy bodies, real work. The game is a summer afternoon at the park in the late 1990s, and the machines are toys doing real work. They never turn into real ones.
 
 - If it could not be found at a park or built from toys, it does not go in. Simple shapes, believable materials and light. Strong colour belongs to toys, and the land stays muted.
-- The Sandbox will be one new map. The others are dirt lots in the same park and keep their grass and dirt.
+- Sandbox is the first map: `box` in its entry in `scenarios.js` gives the heights of the lawn and the boards, makes the ground sand and turns on the park. It is scenery only, never in the sim or in saves. The other maps are dirt lots in the same park and keep their grass and dirt.
+- The park is 1:25, so 1 m in the sim is 4 cm there.
 - No children and no workers for now. No real brand names, logos or copied models.
 - V switches between the photo look and the plain one. The photo look is a long lens, blur by depth, and one low sun whose shadow map covers land, machines and structures. The plain look keeps its old lens and shadows.
 - `cam.dist` is the zoom in the plain lens's terms. `view.look()` moves the camera back to suit the lens, so changing lens never changes how big things look.
@@ -91,6 +92,7 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - The dozer ignores water, and loose soil does not slow it. Only the blade and tracks move soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.
 - The blade cuts clay as easily as dirt. The dozer drives through diamonds, and nothing can pick them up yet.
 - The excavator's arm passes through machines and structures. Digging and carrying put no force on it, so it never tips from a load.
+- In the Sandbox, soil piled against the border can stand higher than the boards, as if against glass.
 - Machines are round when they bump into each other. The blade is not included.
 - Saves are one per map, in this browser only. If a map is open in two tabs, the last to save wins. Changing what `save()` returns breaks old saves: raise `FORMAT` in `src/keeper.js`, which drops them. A saved map does not pick up later changes to its `build()`.
 - Water does not erode soil or weaken it.

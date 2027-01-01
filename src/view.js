@@ -6,6 +6,8 @@ import { standBack, depthOf } from '../lens.js';
 import { createDozer } from './dozer.js';
 import { createExcavator } from './excavator.js';
 import { createGems } from './gems.js';
+import { createSandbox } from './sandbox.js';
+import { soilColor } from './parts.js';
 import { createPhoto } from './photo.js';
 import { siloOnRay } from '../structures.js';
 import { clearPitch, abovePitch } from '../camera.js';
@@ -86,7 +88,9 @@ export function createView(canvas, sim, machines) {
   }
 
   const gems = createGems(scene);
-  const models = Object.entries(machines).map(([id, m]) => MODELS[id](scene, sim, m)), structures = createStructures(scene), ghost = createStructures(scene, true);
+  const models = Object.entries(machines).map(([id, m]) => MODELS[id](scene, sim, m, light)), structures = createStructures(scene), park = createSandbox(scene, light), ghost = createStructures(scene, true);
+
+  function dress(map) { photo.setting(map.box); soilColor(!!map.box); park.show(map.box); } // what is around the land
 
   let seam; // the one in the texture
   function upload() {
@@ -170,5 +174,5 @@ export function createView(canvas, sim, machines) {
     photo.render(depthOf(sharp, camera.position, camera.getWorldDirection(ray)), cam.dist);
   }
 
-  return { cam, photo: photo.settings, renderer, look, pick, siloAt, toScreen, draw, follow };
+  return { cam, photo: photo.settings, renderer, dress, look, pick, siloAt, toScreen, draw, follow };
 }

@@ -108,7 +108,7 @@ export class Input {
     if (map !== this.map) { this.showMap(map); this.rig.overview(map); }
     this.keeper.touch(performance.now());
   }
-  showMap(map) { this.map = map; this.keeper.id = map.id; $('map').value = map.id; history.replaceState(null, '', '#' + map.id); say(map.hint); } // the address remembers it
+  showMap(map) { this.map = map; this.view.dress(map); this.keeper.id = map.id; $('map').value = map.id; history.replaceState(null, '', '#' + map.id); say(map.hint); } // the address remembers it
   // Go to a map, as the player left it. The one being left is kept.
   async openMap(map) {
     const visit = ++this.visit, record = await this.keeper.read(map.id);

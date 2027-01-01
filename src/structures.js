@@ -1,15 +1,16 @@
 // Draws the sim's structures. Rebuilt only when the list changes, which is when the map does.
 import * as THREE from 'three';
+import { soilPaint } from './parts.js';
 import { deckCorners, beltPoint, strips } from '../structures.js';
 
-const STEEL = 0x8b9097, FRAME = 0xd2452d, POST = 0x5c6067, RUBBER = 0x24262a, SOIL = 0xb5713f;
+const STEEL = 0x8b9097, FRAME = 0xd2452d, POST = 0x5c6067, RUBBER = 0x24262a;
 const BAR = 0.28; // spacing of the grating, metres
 
 // ghost: draw see-through, for a piece that is about to be placed.
 export function createStructures(scene, ghost = false) {
   const group = new THREE.Group(); scene.add(group);
   const paint = color => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...(ghost && { transparent: true, opacity: 0.55, depthWrite: false }) });
-  const mats = { steel: paint(STEEL), frame: paint(FRAME), post: paint(POST), rubber: paint(RUBBER), soil: paint(SOIL) };
+  const mats = { steel: paint(STEEL), frame: paint(FRAME), post: paint(POST), rubber: paint(RUBBER), soil: ghost ? paint(0xb5713f) : soilPaint };
   const add = (parent, geometry, material) => { const m = new THREE.Mesh(geometry, material); m.renderOrder = 2; m.castShadow = m.receiveShadow = !ghost; parent.add(m); return m; };
 
   function drawDeck(d) {

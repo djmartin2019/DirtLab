@@ -1,9 +1,10 @@
 // The dozer's model. Local +x is forward and +z is its right side; the origin is the centre of mass.
 import * as THREE from 'three';
 import { FEEL } from '../feel.js';
-import { YELLOW, DARK, STEEL, GLASS, SOIL, part, box, createTracks } from './parts.js';
+import { createHeap, bladeHeap } from './heap.js';
+import { YELLOW, DARK, STEEL, GLASS, part, box, createTracks } from './parts.js';
 
-export function createDozer(scene, sim, dozer) {
+export function createDozer(scene, sim, dozer, light) {
   // ---------- body
   const { gauge, trackWidth, ride } = FEEL.dozer, inner = gauge - trackWidth;
   const body = new THREE.Group(); scene.add(body);
@@ -17,7 +18,7 @@ export function createDozer(scene, sim, dozer) {
   box(body, YELLOW, [-0.35, 1.62, 0], [1.25, 0.1, inner * 0.95]);      // roof
   box(body, DARK, [-1.2, 0.45, 0], [0.35, 0.5, inner * 0.8]);          // rear block
 
-  // ---------- blades, only the fitted one showing, with the soil it carries drawn as a wedge in front
+  // ---------- blades, only the fitted one showing, with the soil it carries heaped in front
   const blade = new THREE.Group(); scene.add(blade);
   const fitted = {};
   for (const [id, { width, height, fill }] of Object.entries(FEEL.blades)) {
@@ -33,8 +34,7 @@ export function createDozer(scene, sim, dozer) {
       end.position.set(wing * 0.27, 0, side * (flat / 2 + wing / 2)); end.rotation.y = side * 0.5;
     }
     if (id === 'trench') for (const z of [-0.3, 0, 0.3]) box(g, STEEL, [0.08, 0.06, z], [0.3, 0.1, 0.1]); // teeth
-    const slope = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(2 * fill, 0), new THREE.Vector2(0, 1)]);
-    g.carried = part(g, new THREE.ExtrudeGeometry(slope, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5), SOIL);
+    g.carried = createHeap(g, bladeHeap(width, fill), light);
   }
 
   // ---------- push arms, stretched each frame from the track frames to the blade
@@ -51,7 +51,7 @@ export function createDozer(scene, sim, dozer) {
     blade.position.set(b.x, b.edge, b.z); blade.rotation.y = -b.heading;
     for (const id in fitted) fitted[id].visible = id === dozer.bladeId;
     const { carried } = fitted[dozer.bladeId], h = b.height * Math.sqrt(b.load / b.capacity); // the wedge's volume is the load
-    carried.visible = h > 0.02; carried.scale.set(h || 1, h || 1, b.width);
+    carried.visible = h > 0.02; carried.scale.set(h || 1, h || 1, 1);
 
     body.updateMatrixWorld(); blade.updateMatrixWorld();
     for (const { m, side } of arms) {
