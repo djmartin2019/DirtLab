@@ -4,7 +4,7 @@ import { flat, N, C, AREA } from './sim.js';
 import { FEEL } from './feel.js';
 import { SCENARIOS } from './scenarios.js';
 import { belt as conveyor, onGrate } from './structures.js';
-import { loadPhysics } from './tracked.js';
+import { loadPhysics } from './vehicle.js';
 import { Dozer } from './dozer.js';
 
 await loadPhysics();

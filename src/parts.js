@@ -128,6 +128,20 @@ export function createRam(parent, r, length) {
   };
 }
 
+// Puts a machine's body where the machine is, turned the way it is. The returned function takes a pose() each frame, and gives
+// how far each side has rolled since the last one, as { -1: left, 1: right } in metres.
+export function createStand(body, gauge) {
+  let last = null;
+  return p => {
+    body.position.set(p.x, p.y, p.z);
+    body.quaternion.copy(p.rotation);
+    const was = last ?? p; last = p;
+    const ahead = (p.x - was.x) * Math.cos(p.heading) + (p.z - was.z) * Math.sin(p.heading), turned = p.heading - was.heading;
+    if (Math.abs(ahead) >= 1) return { [-1]: 0, 1: 0 }; // a jump is an undo or reset
+    return { [-1]: ahead + turned * gauge / 2, 1: ahead - turned * gauge / 2 };
+  };
+}
+
 // Two rubber tracks whose links and wheels roll as the machine moves. Sizes come from the machine's entry in FEEL.
 export function createTracks(body, { length, gauge, trackWidth, ride }) {
   const wheel = 0.36, half = length / 2 - wheel, count = Math.round(length * 7.4), y = wheel - ride, wheels = [], links = [];
@@ -162,16 +176,10 @@ export function createTracks(body, { length, gauge, trackWidth, ride }) {
     else { const a = (d - 2 * half) / wheel; x = -half - Math.sin(a) * r; h = -Math.cos(a) * r; tilt = Math.PI - a; }
     position.set(x, y + h, z); rotation.z = tilt; spot.updateMatrix(); tread.setMatrixAt(i, spot.matrix);
   }
-  const rolled = { [-1]: 0, 1: 0 };
-  let last = null;
+  const rolled = { [-1]: 0, 1: 0 }, stand = createStand(body, gauge);
   // Move the body to a pose, and the links by however far that was.
   function place(p) {
-    body.position.set(p.x, p.y, p.z); body.quaternion.copy(p.rotation);
-    if (last) {
-      const ahead = (p.x - last.x) * Math.cos(p.heading) + (p.z - last.z) * Math.sin(p.heading), turned = p.heading - last.heading;
-      if (Math.abs(ahead) < 1) for (const side of [-1, 1]) rolled[side] += ahead - side * turned * gauge / 2; // a jump is an undo or reset
-    }
-    last = p;
+    const moved = stand(p); for (const side of [-1, 1]) rolled[side] += moved[side];
     links.forEach((l, i) => setLink(i, l, rolled[l.side])); tread.instanceMatrix.needsUpdate = true;
     for (const { g, side } of wheels) g.rotation.z = -rolled[side] / wheel;
   }

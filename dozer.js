@@ -1,12 +1,12 @@
 // The dozer: a tracked machine that pushes a blade. No rendering, no DOM.
 import { DT } from './sim.js';
 import { FEEL } from './feel.js';
-import { TrackedMachine, clamp } from './tracked.js';
+import { Vehicle, clamp } from './vehicle.js';
 import { rotate } from './vector.js';
 
 const HULL = [[-0.97, 1.67, 0.7], [0.27, 1.67, 0.7], [1.45, 1, 0.55], [-1.37, 0.7, 0.6]]; // roof, hood and rear
 
-export class Dozer extends TrackedMachine {
+export class Dozer extends Vehicle {
   constructor(sim, at = FEEL.dozer.start) {
     super(sim, FEEL.dozer, HULL);
     this.bladeId = 'straight';
@@ -39,11 +39,8 @@ export class Dozer extends TrackedMachine {
     return [-0.5, 0.5].map(side => [{ x: this.spec.ahead, y: this.lift - this.tune.ride, z: side * this.spec.width * 0.9 }, firm]);
   }
 
-  // One tick. drive and turn as in roll(). blade: 1 up, -1 down.
-  step({ drive = 0, turn = 0, blade = 0 }) {
-    this.roll(drive, turn);
-    this.moveBlade(blade);
-  }
+  // blade: 1 up, -1 down.
+  work({ blade = 0 }) { this.moveBlade(blade); }
 
   // Up, the blade rides with the dozer. Down, it holds its height above sea level instead, as grade control
   // does on a real machine. Otherwise every dip the dozer enters drives the blade deeper.

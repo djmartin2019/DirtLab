@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { flat, C } from './sim.js';
 import { SCENARIOS } from './scenarios.js';
-import { loadPhysics } from './tracked.js';
+import { loadPhysics } from './vehicle.js';
 import { Dozer } from './dozer.js';
 
 await loadPhysics();

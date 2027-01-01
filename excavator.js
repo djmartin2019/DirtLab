@@ -2,7 +2,7 @@
 // Point and dig: the bucket goes to where the player points and the arm works out its own joints.
 import { N, C, DT } from './sim.js';
 import { FEEL } from './feel.js';
-import { TrackedMachine, clamp } from './tracked.js';
+import { Vehicle, clamp } from './vehicle.js';
 import { rotate, undo } from './vector.js';
 
 const W = (N - 1) * C;
@@ -21,7 +21,7 @@ export function solveArm(r, y) {
   return { boom: up, stick: Math.atan2(dy - Math.sin(up) * boom, dx - Math.cos(up) * boom) };
 }
 
-export class Excavator extends TrackedMachine {
+export class Excavator extends Vehicle {
   constructor(sim, at) {
     super(sim, FEEL.excavator, HULL);
     this.place(at);
@@ -58,9 +58,8 @@ export class Excavator extends TrackedMachine {
   // Furthest reach with the tip at a height.
   span(y) { const { boom, stick, foot, wrist } = this.tune, l = boom + stick - 0.05, dy = y + wrist - foot.y; return foot.x + Math.sqrt(Math.max(0, l * l - dy * dy)); }
 
-  // One tick. drive and turn as in roll(). aim: { x, z } the player points at, or null. dig: held down.
-  step({ drive = 0, turn = 0, aim = null, dig = false }) {
-    this.roll(drive, turn);
+  // aim: { x, z } the player points at, or null. dig: held down.
+  work({ aim = null, dig = false }) {
     this.decide(aim, dig);
     this.moveArm();
   }
