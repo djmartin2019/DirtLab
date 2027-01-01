@@ -58,7 +58,7 @@ export class Input {
     $('flip').onclick = () => this.flip();
     addEventListener('keydown', e => this.keydown(e));
     addEventListener('keyup', e => this.held.delete(e.code));
-    addEventListener('blur', () => this.held.clear());
+    addEventListener('blur', () => { this.held.clear(); this.pointer.drop(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.keeper.leave(); });
     addEventListener('pagehide', () => this.keeper.leave());
   }
