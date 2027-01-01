@@ -2,7 +2,7 @@
 import { FEEL } from '../feel.js';
 
 export class Pointer {
-  // holds(): whether the current tool can be held. released(): called as a hold ends, while it still counts.
+  // holds(event): whether this press uses the current tool. released(): called as a hold ends, while it still counts.
   constructor(canvas, rig, { holds, released }) {
     this.held = null;  // the hold in progress: { x, y, at: when it began }
     this.hover = null; // where the mouse is, if there is one
@@ -16,7 +16,7 @@ export class Pointer {
       canvas.setPointerCapture(e.pointerId);
       down.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (down.size > 1) this.held = null;
-      else if (holds() && e.button === 0) this.held = { x: e.clientX, y: e.clientY, at: performance.now() };
+      else if (e.button === 0 && holds(e)) this.held = { x: e.clientX, y: e.clientY, at: performance.now() };
     });
     on('pointermove', e => this.move(e));
     on('pointerup', e => { if (this.held) released(); this.lift(e); });

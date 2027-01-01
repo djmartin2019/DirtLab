@@ -172,6 +172,6 @@ export const SCENARIOS = [
   { id: 'ravine', name: 'Ravine', hint: 'Ford the stream, fill the narrow neck to cross it, or block it and see where the water goes.', start: { x: 16, z: 34, heading: 0 }, digger: { x: 13, z: 40, heading: 0 }, build: ravine },
   { id: 'landslide', name: 'Landslide', hint: 'The road is under there. Dig at the bottom and more comes down, or take the ramp and work from the top.', start: { x: 32, z: 50, heading: -NEAR }, digger: { x: 38, z: 44, heading: 0 }, build: landslide },
   { id: 'flood', name: 'Rising lake', hint: 'The lake is rising and the old bank has a gap. Fill it, or let it come.', start: { x: 34, z: 52, heading: -NEAR }, digger: { x: 26, z: 57, heading: -NEAR }, build: flood },
-  { id: 'works', name: 'Dirt works', hint: 'The road has a gap. Push dirt onto the grate to fill the silo, press G to drop it in, then level it and drive across.', start: { x: 40.5, z: 50, heading: Math.PI }, digger: { x: 35, z: 44, heading: NEAR }, build: works },
+  { id: 'works', name: 'Dirt works', hint: 'The road has a gap. Push dirt onto the grate to fill the silo, point at the silo to open it, then level it and drive across.', start: { x: 40.5, z: 50, heading: Math.PI }, digger: { x: 35, z: 44, heading: NEAR }, build: works },
   { id: 'bigdig', name: 'Big Dig', hint: 'Dig. Something shiny is buried at the very bottom.', start: { x: DIG.x, z: 55, heading: -NEAR }, digger: { x: 26, z: 56, heading: -NEAR }, view: { y: 21, z: 34 }, build: bigDig },
 ];

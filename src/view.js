@@ -7,6 +7,7 @@ import { createDozer } from './dozer.js';
 import { createExcavator } from './excavator.js';
 import { createGems } from './gems.js';
 import { createPhoto } from './photo.js';
+import { siloOnRay } from '../structures.js';
 import { clearPitch, abovePitch } from '../camera.js';
 import { createStructures, deckShadows } from './structures.js';
 import { landVertex, landFragment, landShadowVertex, landShadowFragment, soilVertex, soilFragment } from './shaders.js';
@@ -138,15 +139,28 @@ export function createView(canvas, sim, machines) {
   }
 
   const ray = new THREE.Vector3();
-  function pick(clientX, clientY) { // walk along the ray until it goes under the ground
-    const b = canvas.getBoundingClientRect(), eye = camera.position;
-    ray.set((clientX - b.left) / b.width * 2 - 1, 1 - (clientY - b.top) / b.height * 2, 0.5).unproject(camera).sub(eye).normalize();
-    for (let t = 1; t < camera.far; t += 0.12) {
+  function aim(clientX, clientY) { // point the ray from the camera through a place on the page
+    const b = canvas.getBoundingClientRect();
+    ray.set((clientX - b.left) / b.width * 2 - 1, 1 - (clientY - b.top) / b.height * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+  }
+  function ground(most) { // walk along the ray until it goes under the ground, or has gone far enough
+    const eye = camera.position;
+    for (let t = 1; t < most; t += 0.12) {
       const x = eye.x + ray.x * t, y = eye.y + ray.y * t, z = eye.z + ray.z * t;
       if (x >= 0 && z >= 0 && x <= W && z <= W && y <= sim.heightAt(x, z)) return { x, z };
     }
     return null;
   }
+  function pick(clientX, clientY) { aim(clientX, clientY); return ground(camera.far); }
+  // The silo piece at a place on the page, or null. Hills hide them.
+  function siloAt(clientX, clientY) {
+    if (!sim.silos.length) return null;
+    aim(clientX, clientY);
+    const hit = siloOnRay(sim.silos.map(o => o.silo), camera.position, ray);
+    return hit && !ground(hit.t) ? hit.silo : null;
+  }
+  const mark = new THREE.Vector3();
+  function toScreen(x, y, z) { mark.set(x, y, z).project(camera); return { x: (mark.x + 1) / 2 * canvas.clientWidth, y: (1 - mark.y) / 2 * canvas.clientHeight }; }
 
   function draw(cursor, radius, planned) { // planned: { pieces, ok } to preview, or null
     if (cursor) cur.value.set(cursor.x, cursor.z, radius); else cur.value.set(0, 0, 0);
@@ -156,5 +170,5 @@ export function createView(canvas, sim, machines) {
     photo.render(depthOf(sharp, camera.position, camera.getWorldDirection(ray)), cam.dist);
   }
 
-  return { cam, photo: photo.settings, renderer, look, pick, draw, follow };
+  return { cam, photo: photo.settings, renderer, look, pick, siloAt, toScreen, draw, follow };
 }

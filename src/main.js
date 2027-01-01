@@ -27,7 +27,7 @@ async function start() {
   function loop(now) {
     const seconds = Math.min((now - then) / 1000, 0.1); then = now;
     debt = Math.min(debt + seconds, DT * 3);
-    input.steerCamera(seconds); view.look(seconds, input.rig.following, input.subject);
+    input.steerCamera(seconds); view.look(seconds, input.rig.following, input.subject); input.prompt.update(performance.now());
     while (debt >= DT) { input.tick(now); sim.step(); debt -= DT; }
     const { tool } = input;
     view.draw(tool.cursor, tool.radius, tool.planned());

@@ -33,11 +33,11 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `input.js`: `Input`, the player's current tool, machine and map. Sends keys and buttons to them.
   - `tools.js` and `build.js`: a class for each tool in the bar.
   - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
-  - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders).
+  - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders), `prompt.js` (the button over a silo).
   - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `structures.js`, `gems.js`.
   - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -85,7 +85,7 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - Decks are grating: soil and water ignore them, and soil on the blade falls through. Tracks stand on the highest deck within 0.5 m above them, and pass under anything higher. Only the hull uses Rapier colliders.
 - The cab does not hit low decks, only the lower hull does. Give decks at least 3 m of clearance, or close them in with `solid`.
 - Placed pieces turn in quarter turns, because grates and silos line up with the grid. They keep the height they were built at: digging under one does not move it.
-- A silo is filled only by a belt that ends over it. Its soil is in `sim.silos`, counted under `machines`. An open gate drops it as parcels and shuts itself when empty.
+- A silo is filled only by a belt that ends over it. Its soil is in `sim.silos`, counted under `machines`. An open gate drops it as parcels and shuts itself when empty. Each silo opens on its own: `sim.gate(silo)`.
 - A conveyor's hopper sits under level ground: soil on the grate goes into `sim.machines` and comes out of the far end as falling parcels. It runs all the time, and stops only when soil piles up to its end or the silo there is full. A full hopper lets soil back up on the grate. Water ignores it.
 - Past 45 degrees of tilt the dozer gets a push back toward level. That is a game assist, not physics.
 - The dozer ignores water, and loose soil does not slow it. Only the blade and tracks move soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.

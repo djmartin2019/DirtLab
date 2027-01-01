@@ -48,7 +48,7 @@ for (let turn = 0; turn < 4; turn++) test(`kit: a conveyor and a silo find each 
     if (first === 'belt') { put(s, 'belt', ...at(-9), turn); put(s, 'silo', ...at(9), turn); } else { put(s, 'silo', ...at(9), turn); put(s, 'belt', ...at(-9), turn); }
     const g = s.structures.find(p => p.kind === 'belt').grate; load(s, g.x, g.z, 3); run(s, 22);
     assert.ok(Math.abs(s.silos[0].held - s.soil().machines) < 1e-6 && s.silos[0].held > 2.9, `${first} first: ${s.silos[0].held} of ${s.soil().machines}`);
-    s.gate(); run(s, 4); assert.strictEqual(s.soil().machines, 0);
+    s.gate(s.silos[0]); run(s, 4); assert.strictEqual(s.soil().machines, 0);
   }
 });
 

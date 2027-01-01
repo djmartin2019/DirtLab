@@ -32,9 +32,8 @@ export class Hud {
     $('drift').textContent = Math.abs(s.total - sim.soilStart).toFixed(3);
   }
   watchSilos() {
-    const { silos } = this.sim, open = silos.some(o => o.open), label = open ? 'Shut silo' : 'Open silo';
-    $('gate').hidden = !silos.length; if ($('gate').textContent !== label) $('gate').textContent = label;
-    if (this.begins('full', silos.some(o => o.held > o.silo.capacity - 0.2))) this.tell('The silo is full. Press G to open it.');
+    const { silos } = this.sim, open = silos.some(o => o.open);
+    if (this.begins('full', silos.some(o => o.held > o.silo.capacity - 0.2))) this.tell('A silo is full. Point at it to open it.');
     if (this.ends('open', open) && silos.length && silos.every(o => o.held < 0.2)) this.tell('Now level it with the blade and drive across. The tracks pack it down.');
   }
   watchGround() {

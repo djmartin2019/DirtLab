@@ -87,8 +87,8 @@ export class Sim extends Ground {
     this.structures = this.structures.filter(p => p.group !== group);
     this.machines = this.machines.filter(m => m.piece.group !== group); this.silos = this.silos.filter(o => o.piece.group !== group);
   }
-  // Open or shut the silo gates.
-  gate(open = !this.silos.some(o => o.open)) { for (const o of this.silos) o.gate(open); }
+  // Open or shut one silo of this.silos.
+  gate(silo, open = !silo.open) { silo.gate(open); }
 
   // ---------- the Dig and Dump tools
   dig(x, z, r, depth) {

@@ -60,7 +60,7 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | `T` | Flip back onto the tracks |
 | `C` | Overview camera |
 | `V` | Switch between the photo look and the plain one |
-| `G` | Open or shut the silo |
+| `G` | Open or close the silo you point at |
 | `Ctrl`/`Cmd` + `Z` | Undo |
 
 | Input | Excavator |
