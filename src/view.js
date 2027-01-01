@@ -7,7 +7,7 @@ import { createDozer } from './dozer.js';
 import { createExcavator } from './excavator.js';
 import { createGems } from './gems.js';
 import { createSandbox } from './sandbox.js';
-import { soilColor } from './parts.js';
+import { soilColor, surroundings } from './parts.js';
 import { createPhoto } from './photo.js';
 import { siloOnRay } from '../structures.js';
 import { clearPitch, abovePitch } from '../camera.js';
@@ -87,6 +87,7 @@ export function createView(canvas, sim, machines) {
     soil.geometry.setDrawRange(0, n);
   }
 
+  surroundings(renderer);
   const gems = createGems(scene);
   const models = Object.entries(machines).map(([id, m]) => MODELS[id](scene, sim, m, light)), structures = createStructures(scene), park = createSandbox(scene, light, renderer), ghost = createStructures(scene, true);
 

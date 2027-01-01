@@ -67,6 +67,8 @@ export const FEEL = {
     clear: 1.5,                                  // metres above the ground it carries at
     viewFrom: 0.55,                              // radians the camera sits to one side, so the arm does not hide the bucket
   },
+  // The machines' finish, 0 to 1. gloss: how polished the enamel is. chips: paint worn off the edges. sand: soil clinging on.
+  toys: { gloss: 0.68, chips: 0.4, sand: 0.6 },
   camera: {
     start: { x: 31, y: 3, z: 31, yaw: 0.35, pitch: 0.78, dist: 62 },
     halfFov: 0.42,     // radians, vertical
