@@ -18,6 +18,7 @@ main header{position:absolute;inset:14px 16px auto;pointer-events:none}
 h1{margin:0;font:700 34px/1.05 "Barlow Condensed",sans-serif}
 #picks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
 #picks select{pointer-events:auto;min-height:36px;padding:0 8px;font:600 16px/1 Barlow,sans-serif;color:#17150f;background:#ffc414;border:2px solid #17150f;border-radius:6px;cursor:pointer}
+#tip{touch-action:none;user-select:none;-webkit-user-select:none}
 #keys{margin:6px 0 0;font-size:14px;max-width:34ch}
 @media (hover:none){#keys{display:none}}
 h1,#hint,#keys{text-shadow:0 0 3px #d3ebf5,0 0 8px #d3ebf5,0 0 14px #d3ebf5}
@@ -77,6 +78,7 @@ main .lil-gui input{height:var(--widget-height)}
   <div id="kit" hidden><button id="turn" title="Turn the piece (E)">Turn</button></div>
   <div><label for="size">Size<input id="size" type="range" min="0.8" max="4" step="0.1" value="1.8"></label>
     <button id="empty" hidden title="Empty the bucket where it points (Space)">Empty bucket</button>
+    <button id="tip" hidden title="Hold to tip the bed (Space)">Tip bed</button>
     <button id="flip" title="Put the machine the right way up">Flip</button>
     <button id="sound" title="Turn the sound on or off (M)">Sound on</button><button id="undo" disabled>Undo</button><button id="reset">Reset</button></div>
 </section>

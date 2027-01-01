@@ -68,15 +68,26 @@ class ExcavatorDriver extends Driver {
 
 class TruckDriver extends Driver {
   id = 'truck'; name = 'Dump truck'; start = 'truck'; rides = 'wheels'; gauge = 'bed';
-  help = 'It steers with its front wheels, so it needs room to turn';
+  help = 'Hold <b>Space</b> to tip the bed. It steers with its front wheels, so it needs room to turn';
   tool = 'look';
+  own = ['tip'];
+  keys = { ' ': () => this.tipping() };
   sliders = [['speed', 'Truck speed (m/s)'], ['lock', 'Truck steering (rad)']];
+  constructor(input) {
+    super(input);
+    const button = $('tip'), { held } = input;
+    button.onpointerdown = e => { button.setPointerCapture(e.pointerId); held.add('tip'); this.tipping(); };
+    button.onpointerup = button.onlostpointercapture = () => held.delete('tip');
+  }
+  tipping() { if (this.input.sim.bed.load > 0) this.input.mark(); else say('The bed is empty. Fill it with the excavator or a silo.'); }
+  controls({ drive, turn }) { const { held } = this.input; return { drive, turn, tip: held.has('Space') || held.has('tip') }; }
   get full() { return this.input.sim.bed.load > FEEL.truck.bed.capacity - 0.05; }
   arrive() { this.wasFull = this.full; } // nothing new, so nothing to say
   watch() {
-    const { full } = this;
-    if (full && !this.wasFull) say('The truck is full. Drive it somewhere, and Flip empties it out of the back.');
-    this.wasFull = full;
+    const { full } = this, empty = this.input.sim.bed.load === 0;
+    if (this.wasFull && empty && this.input.driver === this) say('Empty. Let go to bring the bed down.');
+    if (full && !this.wasFull) say('The truck is full. Drive it somewhere, then hold Space or Tip bed to empty it.');
+    this.wasFull = !empty && (this.wasFull || full);
   }
 }
 

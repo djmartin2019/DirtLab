@@ -19,14 +19,14 @@ export class Ears {
   constructor(sim, machines) { this.sim = sim; this.machines = machines; this.forget(); }
   // A different world has been put in place: whatever changed made no noise.
   forget() {
-    this.ticks = this.sim.ticks; this.parcels = new Set(this.sim.parcels); this.load = this.sim.scoop.load; this.bucket = this.sim.bucket;
+    this.ticks = this.sim.ticks; this.parcels = new Set(this.sim.parcels); this.load = this.sim.scoop.load; this.bucket = this.sim.bucket; this.bed = this.sim.bed.load;
     this.was = {}; this.heard = { soil: 0, water: 0, landed: [] }; this.turn = 0; this.running = 0;
     for (const id in this.machines) { this.was[id] = this.posture(this.machines[id]); this.heard[id] = { effort: 0, roll: 0, rams: 0, speed: 0 }; }
   }
   // Everything on a machine that hydraulics move, each in units of its top speed.
   posture(m) {
     const t = m.tune;
-    if (m === this.machines.truck) return { heading: m.heading, joints: [] };
+    if (m === this.machines.truck) return { heading: m.heading, joints: [this.sim.bed.tilt / t.bed.raise] };
     return { heading: m.heading, joints: m.arm ? [m.arm.swing / t.swingRate, m.arm.r / t.reachRate, m.arm.y / t.liftRate, m.arm.curl / 4] : [(this.sim.blade.down ? m.hold : m.lift) / t.bladeRate, m.slant / FEEL.blade.swingRate] };
   }
   listen(seconds) {
@@ -52,6 +52,7 @@ export class Ears {
     }
     moving += Math.max(0, sim.scoop.load - this.load) / seconds; this.load = sim.scoop.load;
     moving += Math.max(0, sim.bucket - this.bucket) / seconds; this.bucket = sim.bucket; // dug by hand
+    moving += Math.max(0, this.bed - sim.bed.load) / seconds; this.bed = sim.bed.load; // sliding out of the truck
     const soil = upTo(fell / seconds, 6) + upTo(sim.sliding / seconds * gone, 25) + upTo(moving, 7);
     heard.soil = near(heard.soil, soil < 0.01 ? 0 : Math.min(1, soil));
 

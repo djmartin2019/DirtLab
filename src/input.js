@@ -12,7 +12,7 @@ import { DRIVERS } from './drivers.js';
 import { Keeper } from './keeper.js';
 import { BrowserStore } from './store.js';
 
-const DRIVING = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF']);
+const HOLD = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF', 'Space']);
 const SURE = 3000; // ms to press Reset again
 const BARS = { size: $('size').parentNode, kit: $('kit') };
 
@@ -21,7 +21,7 @@ export class Input {
   constructor(canvas, sim, machines, view, map) {
     Object.assign(this, { sim, machines, view, map });
     this.rates = { ...FEEL.brush }; // the tuning panel changes this copy
-    this.held = new Set();          // driving keys that are down
+    this.held = new Set();          // keys that do something for as long as they are down
     this.history = new History([sim, ...Object.values(machines)], { changed: () => { $('undo').disabled = this.history.empty; } });
     this.keeper = new Keeper({ sim, ...machines }, new BrowserStore());
     this.keeper.failed = () => say('This browser is not letting the lab save. Your world will be gone when you close the page.');
@@ -73,7 +73,7 @@ export class Input {
     if (e.target.tagName === 'SELECT' && e.key.length === 1) { e.preventDefault(); e.target.blur(); } // letters drive; they must not pick from a list
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); this.undo(); }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (DRIVING.has(e.code)) {
+    if (HOLD.has(e.code)) {
       this.held.add(e.code);
       if (/Key[WASD]/.test(e.code) && !this.rig.following) this.rig.follow();
     }

@@ -77,7 +77,10 @@ export const FEEL = {
     // The bed, in metres from the centre of mass. x runs forward: tail, back of the soil, front wall, end of the lip over the cab, nose.
     // y: floor, sides, and top, the highest point. half, wide: to the sides of the soil and of the truck. area: m2 the soil spreads over.
     bed: { capacity: 7.5, tail: -3.05, back: -2.9, front: 0.72, lip: 2.5, nose: 3.2, floor: 0.77, side: 1.97, top: 2.6, half: 1.35, wide: 1.56, area: 8.6,
-      holds: 0.72, pour: 9 },                    // holds: how upright it must be to keep its soil, 1 is level. pour: m3/s it loses when it is not
+      holds: 0.72, pour: 9,                      // holds: how upright it must be to keep its soil, 1 is level. pour: m3/s it loses when it is not
+      // Tipping. hinge: what it turns about. rim: height of the tail's edge. tilt: as far as it goes, radians. raise, lower: radians/s.
+      // slide, clear: how steep the floor is when soil starts to slide and when all of it has gone. slideRate: m3/s out of the back.
+      hinge: { x: -2.3, y: 0.62 }, rim: 1.15, tilt: 0.95, raise: 0.5, lower: 0.7, slide: 0.35, clear: 0.7, slideRate: 3.5 },
   },
   // The machines' finish, 0 to 1. gloss: how polished the enamel is. chips: paint worn off the edges. sand: soil clinging on.
   toys: { gloss: 0.68, chips: 0.4, sand: 0.6 },

@@ -75,6 +75,10 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | Hold the mouse button | Dig |
 | `Space` | Empty the bucket |
 
+| Input | Dump truck |
+|---|---|
+| `Space` | Hold to tip the bed. Let go to bring it down |
+
 | Key | Bulldozer |
 |---|---|
 | `F` / `R` | Blade down / up |

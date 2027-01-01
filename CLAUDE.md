@@ -19,10 +19,10 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `water.js`: `Water` (`sim.water`). `depth`, flow, springs and `pour()`.
   - `blade.js`: `Blade` (`sim.blade`). Cutting, carrying and spilling.
   - `scoop.js`: `Scoop` (`sim.scoop`), the soil in the excavator's bucket.
-  - `bed.js`: `Bed` (`sim.bed`), the soil in the dump truck's bed: where the bed is, what falls into it, and how high a bucket must be to pass over the truck.
+  - `bed.js`: `Bed` (`sim.bed`), the soil in the dump truck's bed: where the bed is, what falls into it, how far it is tipped, what slides out, and how high a bucket must be to pass over the truck.
   - `plant.js`: `Conveyor` and `Silo`, the working parts of belt and silo pieces (`sim.machines`, `sim.silos`).
 - `tracked.js`: `TrackedMachine`, a Rapier rigid body on two tracks, or on wheels if a machine overrides `contacts()`, `yaw()` and `pivot`: driving, walls, bumping into `others`, flipping. Same rules as `sim.js`, with its own `save()` and `load()`. Each machine extends it with a tool.
-- `truck.js`: `Truck`, the dump truck, on four wheels. It tells `sim.bed` where it is each tick. The bed cannot be tipped yet: only Flip empties it.
+- `truck.js`: `Truck`, the dump truck, on four wheels. It tells `sim.bed` where it is each tick. Holding `tip` raises the bed and letting go lowers it.
 - `vector.js`: vectors and rotations as Rapier gives them.
 - `dozer.js`: `Dozer`, which drives the blade. `excavator.js`: `Excavator`, which moves an arm and bucket. The soil they hold stays in the sim, in `sim.blade.load` and `sim.scoop.load`. `sim.bucket` is the Dig tool's, not the excavator's.
 - `scenarios.js`: the maps. Each entry has a name, a hint, a start for the dozer, one for the excavator (`digger`) and one for the `truck`, and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
@@ -44,7 +44,7 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `grounds.js` (the lawn and everything else around the land), `sandbox.js` (the timber frame), `park.js` (the trees and playground), `dozer.js`, `excavator.js` and `truck.js` for the machine models, `parts.js` for what they share (toy materials, rounded parts, rams and tracks), `heap.js` for the soil they carry, `dust.js` for dust, exhaust, loose crumbs and water drops, `playthings.js` for the spade, bucket, watering can, hose and left-behind toys, `structures.js`, `gems.js`.
   - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`, a voice in `sound.js` and a `stack()` on its model for the exhaust. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`, `hose.test.js`, `lot.test.js`, `truck.test.js`, `bed.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`, `hose.test.js`, `lot.test.js`, `truck.test.js`, `bed.test.js`, `tip.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -83,6 +83,7 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - The excavator is point and dig: the bucket goes to the nearest place it can reach to the pointer, and `solveArm()` works out the joints. Hold to dig. Letting go always keeps the load. Only `empty()` (Space, or the Empty bucket button) drops it, so a stray swipe cannot. It takes soil from the top of a column down, so it cannot undercut a wall.
 - All the machines are always on the map and all run every tick. The player is in one of them.
 - Falling soil that comes down in the truck's bed stays there, whatever dropped it. Past `capacity` it runs off both sides, and a truck on its side loses it all. The sizes in `FEEL.truck.bed` and the model in `src/truck.js` must agree.
+- Tipped, the bed keeps less the steeper its floor is, counting the slope the truck stands on, and the rest slides out over the tail. It waits while the ground behind is as high as the tail, so the truck has to pull forward. A tipped bed cannot be loaded.
 - The bucket rises over the truck before it swings across, and never digs there. Pointing at the truck lines it up with the bed, and only `empty()` drops the load.
 - The truck steers with its front wheels and turns about its back axle. Its turn rate comes from its speed, so it cannot turn on the spot, and backing up steers like a car.
 - Tracks turn loose soil into packed soil by distance rolled, and squeeze some out sideways as ruts. Track marks (`tread`) let loose soil hold 45 degrees until it is disturbed. Packing keeps volume: packed soil is firmer, not denser. Blade cuts and digging loosen it again.
@@ -105,7 +106,7 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - Past 45 degrees of tilt the dozer gets a push back toward level. That is a game assist, not physics.
 - The dozer ignores water, and loose soil does not slow it. Only the blade and tracks move soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.
 - The blade cuts clay as easily as dirt. The dozer drives through marbles, and nothing can pick them up yet.
-- The excavator's bucket clears the truck, but its arm passes through machines and structures, and a truck driven into a low bucket passes through it until the bucket has risen. A full truck drives like an empty one for now. Digging and carrying put no force on it, so it never tips from a load.
+- The excavator's bucket clears the truck, but its arm passes through machines and structures, and a truck driven into a low bucket passes through it until the bucket has risen. A full truck drives like an empty one for now. A raised bed hits nothing and does not make the truck tip over. Digging and carrying put no force on it, so it never tips from a load.
 - The lawn outside never changes. Digging at the edge of a lot shows a cut bank under it, and soil or water piled there can stand above it, as if against glass.
 - Trees shade the lawn but not the land, so their shade thins out toward a lot.
 - In the Sandbox, soil piled against the border can stand higher than the boards, as if against glass.
