@@ -1,4 +1,4 @@
-// Anything that drives: a Rapier rigid body on two tracks, or on whatever contacts() says. No rendering, no DOM.
+// Anything that drives: a Rapier rigid body on two tracks, or on whatever contacts() says. All driving is here. No rendering, no DOM.
 // The soil is not a Rapier collider. Points along each track read the ground height from the sim and
 // push back like stiff springs, so the ground can change every tick at no cost.
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -20,8 +20,9 @@ const MAX_DENT = 0.3;   // cap on spring travel, so a sudden bank cannot launch 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // A machine extends this with its tool. It passes its entry in FEEL and the corners of its upper body, and calls
-// place() itself once it is ready. Overrides: place, drag, probes, step, save, load. One on wheels also overrides contacts, patch, pivot and yaw. One that carries soil overrides heft.
-export class TrackedMachine {
+// place() itself once it is ready. Overrides: work, place, drag, probes, save, load. One on wheels also overrides contacts, patch, pivot, yaw, and roll
+// to turn its wheels. One that carries soil overrides heft.
+export class Vehicle {
   constructor(sim, tune, corners) {
     this.sim = sim;
     this.tune = { ...tune };
@@ -50,6 +51,7 @@ export class TrackedMachine {
   yaw(turn) { return turn * this.tune.turnRate; }    // radians per second it tries to turn at, to the left
   get heft() { return 1; }                           // its weight with what it carries, over its weight empty
   // For a tool to override.
+  work(keys) {}           // one tick of the tool, after driving. keys: whatever step() was given
   drag() { return 0; }    // N, pushing back while it drives forward
   probes() { return []; } // points on the tool that walls stop: [[local point, height(x, z) of what stops it]]
 
@@ -94,6 +96,11 @@ export class TrackedMachine {
   pose() { const p = this.body.translation(); return { x: p.x, y: p.y, z: p.z, heading: this.heading, rotation: { ...this.body.rotation() } }; }
   trackHeight() { return this.body.translation().y + rotate(this.body.rotation(), { x: 0, y: -this.tune.ride, z: 0 }).y; }
 
+  // One tick. drive and turn as in roll(), and whatever keys the machine's own work() takes.
+  step(keys) {
+    this.roll(keys.drive ?? 0, keys.turn ?? 0);
+    this.work(keys);
+  }
   // One tick of driving. drive: 1 forward, -1 back. turn: 1 left, -1 right.
   roll(drive, turn) {
     this.raise(); // the player may have placed or removed something

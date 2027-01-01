@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FEEL } from '../feel.js';
 import { createHeap, bedHeap } from './heap.js';
-import { PAINT, PLASTIC, RUBBER, STEEL, GLASS, LAMP, AMBER, Moulding, createRam } from './parts.js';
+import { PAINT, PLASTIC, RUBBER, STEEL, GLASS, LAMP, AMBER, Moulding, createRam, createStand } from './parts.js';
 
 // The bed from the side: low and sloped up at the back, high in front where it meets the lip over the cab.
 const BED = [[-3, 1.15], [-2.45, 0.72], [0.3, 0.72], [0.78, 1.15], [0.78, 2.42], [-0.35, 2.05], [-3, 1.9]];
@@ -99,14 +99,11 @@ export function createTruck(scene, sim, truck, light) {
     tyre(g, r, trackWidth, s); return { post, g, side: s, front: end > 0, rolled: 0 };
   }));
 
-  let last = null;
+  const stand = createStand(body, gauge);
   function place() {
-    const p = truck.pose(), sag = 0.1 * sim.bed.load / capacity; body.position.set(p.x, p.y, p.z); // a load presses it down on its axles body.quaternion.copy(p.rotation);
-    if (last) {
-      const ahead = (p.x - last.x) * Math.cos(p.heading) + (p.z - last.z) * Math.sin(p.heading), turned = p.heading - last.heading;
-      if (Math.abs(ahead) < 1) for (const w of wheels) w.rolled += (ahead - w.side * turned * gauge / 2) / (w.front ? Math.cos(truck.steer) : 1); // a jump is an undo or reset
-    }
-    last = p; heap(); body.translateY(-sag); for (const w of wheels) w.post.position.y = axle + sag;
+    const moved = stand(truck.pose()), sag = 0.1 * sim.bed.load / capacity; // a load presses it down on its axles
+    for (const w of wheels) w.rolled += moved[w.side] / (w.front ? Math.cos(truck.steer) : 1);
+    heap(); body.translateY(-sag); for (const w of wheels) w.post.position.y = axle + sag;
     bed.rotation.z = sim.bed.tilt; bed.updateMatrix(); for (const { ram, from, to } of rams) ram(from, end.copy(to).applyMatrix4(bed.matrix));
     for (const w of wheels) { w.g.rotation.z = -w.rolled / r; if (w.front) w.post.rotation.y = truck.steer; }
   }

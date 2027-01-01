@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { flat, N, C } from './sim.js';
 import { yard } from './scenarios.js';
 import { FEEL } from './feel.js';
-import { loadPhysics } from './tracked.js';
+import { loadPhysics } from './vehicle.js';
 import { Dozer } from './dozer.js';
 
 await loadPhysics();

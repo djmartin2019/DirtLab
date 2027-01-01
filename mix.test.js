@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { closeness, mixAt, Ears } from './mix.js';
 import { flat, DT } from './sim.js';
-import { loadPhysics } from './tracked.js';
+import { loadPhysics } from './vehicle.js';
 import { Dozer } from './dozer.js';
 import { Excavator } from './excavator.js';
 import { FEEL } from './feel.js';

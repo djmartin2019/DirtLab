@@ -1,7 +1,7 @@
 // Starts the lab and runs the loop: input, fixed ticks, drawing and the ledger.
 import { DT } from '../sim.js';
 import { SCENARIOS } from '../scenarios.js';
-import { loadPhysics } from '../tracked.js';
+import { loadPhysics } from '../vehicle.js';
 import { Dozer } from '../dozer.js';
 import { Excavator } from '../excavator.js';
 import { Truck } from '../truck.js';

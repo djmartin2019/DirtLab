@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { flat, N, C } from './sim.js';
 import { FEEL } from './feel.js';
-import { loadPhysics } from './tracked.js';
+import { loadPhysics } from './vehicle.js';
 import { Truck } from './truck.js';
 import { Ears } from './mix.js';
 import { plan } from './kit.js';

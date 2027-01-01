@@ -1,11 +1,11 @@
 // The dump truck: four wheels, and it steers with the front two. No rendering, no DOM.
 import { DT } from './sim.js';
 import { FEEL } from './feel.js';
-import { TrackedMachine, clamp } from './tracked.js';
+import { Vehicle, clamp } from './vehicle.js';
 
 const HULL = [[2.4, 2.45, 1.2], [-2.9, 1.9, 1.25], [0, -0.6, 0.6]]; // lip over the cab, back of the bed, and belly
 
-export class Truck extends TrackedMachine {
+export class Truck extends Vehicle {
   constructor(sim, at) {
     super(sim, FEEL.truck, HULL);
     this.place(at);
@@ -32,13 +32,14 @@ export class Truck extends TrackedMachine {
   // The body itself keeps its weight, so the springs and the saved world do not change with the load.
   get heft() { return 1 + this.tune.heavy * this.sim.bed.load / this.tune.bed.capacity; }
 
-  // One tick. drive: 1 forward, -1 back. turn: 1 steers left, -1 right. tip: raise the bed, or else it comes down.
-  step({ drive = 0, turn = 0, tip = false }) {
+  // It drives like any other, but turning only swings its front wheels: yaw() does the rest.
+  roll(drive, turn) {
     const t = this.tune, by = t.steerRate * DT;
     this.steer += clamp(turn * t.lock - this.steer, -by, by);
-    this.roll(drive, turn);
-    this.sim.bed.tip(tip); this.carry();
+    super.roll(drive, turn);
   }
+  // tip: raise the bed, or else it comes down.
+  work({ tip = false }) { this.sim.bed.tip(tip); this.carry(); }
 
   save() { return { ...super.save(), steer: this.steer }; }
   load({ steer, ...rest }) { super.load(rest); this.steer = steer; }

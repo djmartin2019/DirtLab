@@ -7,7 +7,7 @@ export class Pointer {
     this.held = null;  // the hold in progress: { x, y, at: when it began }
     this.hover = null; // where the mouse is, if there is one
     this.down = new Map();
-    this.rig = rig;
+    this.rig = rig; this.released = released;
     const { down } = this;
     const on = (type, fn, options) => canvas.addEventListener(type, fn, options);
     on('contextmenu', e => e.preventDefault());
@@ -18,15 +18,18 @@ export class Pointer {
       if (down.size > 1) this.held = null;
       else if (e.button === 0 && holds(e)) this.held = { x: e.clientX, y: e.clientY, at: performance.now() };
     });
-    on('pointermove', e => this.move(e));
-    on('pointerup', e => { if (this.held) released(); this.lift(e); });
+    on('pointermove', e => { if (down.size && e.pointerType === 'mouse' && !e.buttons) this.drop(); this.move(e); }); // the release went somewhere else
+    on('pointerup', e => { if (this.held) this.released(); this.lift(e); });
     on('pointercancel', e => this.lift(e));
+    on('lostpointercapture', e => { if (down.has(e.pointerId)) this.lift(e); });
     on('pointerleave', () => { this.hover = null; });
   }
   // The point on the screen the player means, or null.
   get spot() { return this.held || this.hover; }
   // Whether a hand is on the camera.
   get steering() { return this.down.size > 0 && !this.held; }
+  // Let go of everything. A screenshot or another window can swallow the release, and a camera still held never gets behind the machine.
+  drop() { if (this.held) this.released(); this.down.clear(); this.held = null; }
   lift(e) { this.down.delete(e.pointerId); this.held = null; }
   move(e) {
     const { rig, down, held } = this, x = e.clientX, y = e.clientY;
