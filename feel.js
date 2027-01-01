@@ -67,16 +67,41 @@ export const FEEL = {
     clear: 1.5,                                  // metres above the ground it carries at
     viewFrom: 0.55,                              // radians the camera sits to one side, so the arm does not hide the bucket
   },
+  // The machines' finish, 0 to 1. gloss: how polished the enamel is. chips: paint worn off the edges. sand: soil clinging on.
+  toys: { gloss: 0.68, chips: 0.4, sand: 0.6 },
+  // Loudness, 0 to 1. parkOnJob, workFromBench: what is left of each at the far end of the zoom.
+  sound: { volume: 0.7, parkOnJob: 0.16, workFromBench: 0.12,
+    birds: 0.5, breeze: 0.4, insects: 0.16, mower: 0.16,
+    engine: 0.5, rams: 0.16, tracks: 0.3, soil: 0.5, water: 0.5, belt: 0.05,
+    other: 0.45 },     // share of its sound the machine you are not in makes
+  // What flies about. Only drawn: none of it is soil, so none of it is in the books. 1 is normal, 0 is none.
+  air: { dust: 1, exhaust: 1, crumbs: 1, wind: { x: 0.5, z: 0.25 } }, // wind: m/s
   camera: {
     start: { x: 31, y: 3, z: 31, yaw: 0.35, pitch: 0.78, dist: 62 },
     halfFov: 0.42,     // radians, vertical
     pitch: [0.2, 1.45],
     dist: [14, 110],
+    bench: { dist: 205, pitch: 0.2, lens: 46, sharp: 3, lift: 26 }, // zoomed out past dist: the view from a bench. sharp: times wider the sharp part gets. lift: metres above the sand it looks
+    opening: 5,        // seconds the first view takes to move in from the bench
+    glide: 1.6,        // seconds C takes
     yawPerPixel: 0.006,
     pitchPerPixel: 0.005,
     zoomPerWheel: 0.001,
     clearance: 1.5,    // metres the view passes above the ground when a pit wall is in the way
     follow: { dist: 24, pitch: 0.5, height: 1, move: 5, turn: 1.6 }, // behind the dozer. move, turn: how fast it catches up, per second
+  },
+  // The photograph: a small world seen through a long lens. V turns it off.
+  photo: {
+    lens: 22,          // degrees, vertical. Smaller looks more like a miniature. The old look uses camera.halfFov
+    blur: 0.75,        // 0 is none
+    sharp: 12.5,       // metres in front of and behind the focus with no blur. More than the excavator's reach
+    most: 0.016,       // widest blur, as a share of the picture's height
+    atWork: 0.45,      // share of the blur kept when zoomed in to a machine
+    falloff: 4,        // how soon blur builds up past the sharp part
+    refocus: 4,        // how fast the focus catches up, per second
+    sun: { x: -0.8, y: 0.55, z: -0.4 }, // toward the sun: lower is later in the day
+    pixels: 1.5,       // most pixels drawn per point of the screen. Retina has 2, which costs more than it shows here
+    shadowMap: 4096,   // pixels across. Halve it if shadows cost too much
   },
 };
 
@@ -93,4 +118,8 @@ export const RANGES = {
   capacity: [0.5, 6, 0.1],
   digRate: [1, 12, 0.5],
   swingRate: [0.5, 4, 0.1],
+  lens: [12, 48, 1],
+  blur: [0, 2, 0.05],
+  volume: [0, 1, 0.05],
+  dust: [0, 3, 0.1],
 };

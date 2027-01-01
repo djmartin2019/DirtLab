@@ -21,6 +21,20 @@ export function belt(grate, path, width = 1.1) {
 // l, w: size along x and z. floor: height the bin's straight part starts at.
 export const silo = (x, z, l, w, bottom, floor, top, capacity) => ({ kind: 'silo', x, z, l, w, bottom, floor, top, capacity, spans: [deck([x - l / 2, bottom + 0.5, z], [x + l / 2, bottom + 0.5, z], w)] });
 export const inSilo = (s, x, z) => Math.abs(x - s.x) <= s.l / 2 && Math.abs(z - s.z) <= s.w / 2;
+// The silo whose bin a view ray meets first, of a list: { silo, t: metres along the ray }, or null. dir: one metre long.
+export function siloOnRay(silos, eye, dir) {
+  let best = null;
+  for (const s of silos) {
+    let t = 0, out = Infinity;
+    for (const [e, d, lo, hi] of [[eye.x, dir.x, s.x - s.l / 2, s.x + s.l / 2], [eye.y, dir.y, s.bottom, s.top], [eye.z, dir.z, s.z - s.w / 2, s.z + s.w / 2]]) {
+      if (d === 0) { if (e < lo || e > hi) out = -1; continue; }
+      const a = (lo - e) / d, b = (hi - e) / d;
+      t = Math.max(t, Math.min(a, b)); out = Math.min(out, Math.max(a, b));
+    }
+    if (t <= out && (!best || t < best.t)) best = { silo: s, t };
+  }
+  return best;
+}
 export const onGrate = (g, x, z) => Math.abs(x - g.x) <= g.l / 2 && Math.abs(z - g.z) <= g.w / 2;
 // The point some metres along a belt, and which span it is on.
 export function beltPoint(b, along) {

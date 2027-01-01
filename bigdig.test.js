@@ -71,7 +71,7 @@ test('big dig: undo brings back the layers and diamonds, and leaving the map lea
   const s = map.build(), saved = s.save();
   const go = () => { for (let i = 0; i < 60; i++) { s.dig(32, 30, 2, 0.2); s.step(); } return s.save(); };
   const first = go(); s.load(saved); assert.deepStrictEqual(go(), first);
-  s.load(SCENARIOS[0].build().save());
+  s.load(SCENARIOS.find(m => m.id === 'yard').build().save());
   assert.ok(!s.standing && !s.gems.length && !s.seam && s.clay.every(c => c === 0));
 });
 

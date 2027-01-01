@@ -85,7 +85,7 @@ test('silo: the gap stops the dozer, and one silo of soil, levelled, carries it 
     const s = map.build(), d = new Dozer(s, { x, z: 32.5, heading }); drive(s, d, 14, { drive: 1 });
     assert.ok(Math.abs(d.pose().x - 30) < 3, `the gap should stop it, but it got from ${x} to ${d.pose().x}`);
   }
-  const s = map.build(); fill(s); const held = silo(s).held; s.gate();
+  const s = map.build(); fill(s); const held = silo(s).held; s.gate(s.silos[0]);
   let ticks = 0; while (silo(s).open && ticks++ < 360) run(s, 1 / 60);
   assert.strictEqual(silo(s).held, 0, 'shuts itself once empty'); assert.ok(!silo(s).open); run(s, 3); // what was still on the belt starts the next load
   assert.ok(held > 10);
@@ -93,13 +93,13 @@ test('silo: the gap stops the dozer, and one silo of soil, levelled, carries it 
 });
 
 test('silo: the gate can be shut half way, and undo replays the same', () => {
-  const s = map.build(); fill(s); s.gate(); run(s, 0.5); const c = s.save();
+  const s = map.build(); fill(s); s.gate(s.silos[0]); run(s, 0.5); const c = s.save();
   run(s, 1); const a = s.save(); s.load(c); run(s, 1); assert.deepStrictEqual(s.save(), a);
-  s.load(c); s.gate(); const left = silo(s).held; run(s, 2); assert.ok(left > 1 && silo(s).held >= left);
+  s.load(c); s.gate(s.silos[0]); const left = silo(s).held; run(s, 2); assert.ok(left > 1 && silo(s).held >= left);
 });
 
 test('silo: a dozer parked underneath is buried but not thrown', () => {
   const s = map.build(); fill(s); const d = new Dozer(s, { x: 34, z: 32.5, heading: Math.PI }); drive(s, d, 1); drive(s, d, 2, { drive: 1 });
-  s.gate(); let top = 0; for (let i = 0; i < 300; i++) { drive(s, d, 1 / 60); top = Math.max(top, d.pose().y); }
+  s.gate(s.silos[0]); let top = 0; for (let i = 0; i < 300; i++) { drive(s, d, 1 / 60); top = Math.max(top, d.pose().y); }
   assert.ok(top < 7.5, `rose to ${top}`); assert.ok(d.up().y > 0.5, `up ${d.up().y}`);
 });

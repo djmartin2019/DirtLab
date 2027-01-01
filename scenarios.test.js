@@ -17,9 +17,9 @@ const books = s => i => {
 const at = (s, layer, x, z) => s[layer][Math.round(z / C) * N + Math.round(x / C)];
 const map = id => SCENARIOS.find(m => m.id === id);
 
-test('maps: seven, with unique ids and everything the page needs', () => {
-  assert.strictEqual(SCENARIOS.length, 7);
-  assert.strictEqual(new Set(SCENARIOS.map(m => m.id)).size, 7);
+test('maps: eight, with unique ids and everything the page needs', () => {
+  assert.strictEqual(SCENARIOS.length, 8);
+  assert.strictEqual(new Set(SCENARIOS.map(m => m.id)).size, 8);
   for (const m of SCENARIOS) assert.ok(m.name && m.hint && Number.isFinite(m.start.x + m.start.z + m.start.heading), m.id);
 });
 
@@ -108,4 +108,13 @@ test('maps: every tick fits the frame budget', () => {
     const t = performance.now(); run(s, d, 1.5, { drive: 1 }); const ms = (performance.now() - t) / 90;
     console.log('  ms per tick', m.id, ms.toFixed(2)); assert.ok(ms < 8, m.id);
   }
+});
+
+test('map sandbox: level sand that stays below the timber and above the lawn, deep enough to dig in', () => {
+  const map = SCENARIOS.find(m => m.id === 'sandbox'), s = map.build(), { lawn, top } = map.box;
+  assert.equal(SCENARIOS[0], map, 'the first map anyone sees');
+  for (let i = 0; i < N; i++) for (const k of [i, (N - 1) * N + i, i * N, i * N + N - 1]) {
+    assert.ok(s.ground[k] < top - 1.5 && s.ground[k] > lawn + 1, `edge at ${s.ground[k]}`);
+  }
+  for (let k = 0; k < N * N; k++) assert.ok(s.packed[k] > 2 && !s.water.depth[k]);
 });

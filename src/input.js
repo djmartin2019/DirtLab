@@ -6,6 +6,7 @@ import { History } from './history.js';
 import { CameraRig } from './rig.js';
 import { Pointer } from './pointer.js';
 import { TOOLS } from './tools.js';
+import { SiloPrompt } from './prompt.js';
 import { Build } from './build.js';
 import { DRIVERS } from './drivers.js';
 import { Keeper } from './keeper.js';
@@ -26,7 +27,8 @@ export class Input {
     this.keeper.failed = () => say('This browser is not letting the lab save. Your world will be gone when you close the page.');
     this.visit = 0;                 // goes up each time a different world is put in place
     this.rig = new CameraRig(view);
-    this.pointer = new Pointer(canvas, this.rig, { holds: () => this.tool.holds, released: () => this.tool.released() });
+    this.pointer = new Pointer(canvas, this.rig, { holds: e => this.tool.holds && !(e.pointerType === 'touch' && this.prompt.tap(e.clientX, e.clientY)), released: () => this.tool.released() });
+    this.prompt = new SiloPrompt(this);
     this.tools = {};
     for (const [id, Kind] of Object.entries({ ...TOOLS, build: Build })) this.tools[id] = new Kind(this);
     this.tool = this.tools.dig;
@@ -35,8 +37,9 @@ export class Input {
     this.keys = {
       x: () => this.board(this.drivers[(this.drivers.indexOf(this.driver) + 1) % this.drivers.length]),
       t: () => this.flip(),
-      g: () => { if (sim.silos.length) this.gate(); },
-      c: () => this.rig.overview(this.map),
+      g: () => this.prompt.key(),
+      c: () => this.rig.overview(),
+      v: () => { const { photo } = view; photo.on = !photo.on; document.body.classList.toggle('plain', !photo.on); say(photo.on ? 'Photo look.' : 'Plain look.'); },
     };
     ['dig', 'dump', 'water', 'look', 'build', 'arm'].forEach((id, i) => { this.keys[i + 1] = () => { if (!$('t-' + id).hidden) this.choose(id); }; });
     this.wirePage();
@@ -53,12 +56,17 @@ export class Input {
     $('undo').onclick = () => this.undo();
     $('reset').onclick = () => this.reset();
     $('flip').onclick = () => this.flip();
-    $('gate').onclick = () => { this.gate(); $('gate').blur(); };
     addEventListener('keydown', e => this.keydown(e));
     addEventListener('keyup', e => this.held.delete(e.code));
     addEventListener('blur', () => this.held.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.keeper.leave(); });
     addEventListener('pagehide', () => this.keeper.leave());
+  }
+  wireSound(sound) {
+    const show = () => { $('sound').textContent = sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound.on); };
+    const flip = this.keys.m = () => { sound.toggle(); show(); };
+    $('sound').onclick = () => { flip(); $('sound').blur(); };
+    show();
   }
   keydown(e) {
     if (e.target.closest?.('.lil-gui')) return; // typing a number in the tuning panel
@@ -93,11 +101,6 @@ export class Input {
     for (const d of this.drivers) for (const id of d.own) $(id).hidden = d !== this.driver;
   }
   flip() { this.mark(); this.machine.flip(); }
-  gate() {
-    const { sim } = this;
-    if (!sim.silos.some(o => o.held > 0)) return say('The silo is empty. Push dirt onto the grate to fill it.');
-    this.mark(); sim.gate();
-  }
 
   // ---------- undo and maps. Changing map can be undone like anything else.
   mark() { this.history.mark(this.map); this.keeper.touch(performance.now()); }
@@ -108,10 +111,12 @@ export class Input {
     if (map !== this.map) this.keeper.leave();
     this.history.back();
     for (const d of this.drivers) d.refresh();
-    if (map !== this.map) { this.showMap(map); this.rig.overview(map); }
+    if (map !== this.map) { this.showMap(map); this.rig.arrive(map); }
     this.keeper.touch(performance.now());
   }
-  showMap(map) { this.map = map; this.keeper.id = map.id; $('map').value = map.id; history.replaceState(null, '', '#' + map.id); say(map.hint); } // the address remembers it
+  showMap(map) {
+    this.map = map; this.view.dress(map); this.keeper.id = map.id; $('map').value = map.id; history.replaceState(null, '', '#' + map.id); say(map.hint); // the address remembers it
+  }
   // Go to a map, as the player left it. The one being left is kept.
   async openMap(map) {
     const visit = ++this.visit, record = await this.keeper.read(map.id);
@@ -120,18 +125,18 @@ export class Input {
     this.enter(map, record);
   }
   // The first map, as the page opens.
-  async begin() { this.enter(this.map, await this.keeper.read(this.map.id)); }
-  // Put a map in place: from a saved record if there is a good one, or new.
-  enter(map, record) {
+  async begin() { this.enter(this.map, await this.keeper.read(this.map.id), !matchMedia('(prefers-reduced-motion:reduce)').matches); }
+  // Put a map in place: from a saved record if there is a good one, or new. opening: show the park first.
+  enter(map, record, opening = false) {
     this.visit++;
     const kept = this.keeper.restore(record);
     if (!kept) {
-      this.keeper.worked = false; this.keeper.since = null;
+      this.keeper.worked = false; this.keeper.clear();
       this.sim.load(map.build().save());
       for (const d of this.drivers) d.machine.place(map[d.start]);
     }
     for (const d of this.drivers) d.arrive();
-    this.showMap(map); this.rig.overview(map);
+    this.showMap(map); this.rig.arrive(map, opening);
     if (kept) say('Welcome back. Everything is as you left it.');
   }
   // Start the map over. It takes two presses, because this also throws away what was kept.
@@ -145,6 +150,8 @@ export class Input {
 
   // ---------- called by the loop
   get driving() { const axis = (plus, minus) => this.held.has(plus) - this.held.has(minus); return { drive: axis('KeyW', 'KeyS'), turn: axis('KeyA', 'KeyD'), lift: axis('KeyR', 'KeyF') }; }
+  // What the camera focuses on: the ground under the tool, or else the machine. While driving, a mouse left lying somewhere does not pull focus.
+  get subject() { return (!this.rig.following || this.pointer.held) && this.tool.cursor || this.machine.pose(); }
   // Once per frame.
   steerCamera(seconds) { const { drive, turn } = this.driving; this.rig.steer(this.machine, drive || turn, !this.pointer.steering, seconds); }
   // Once per simulation tick, before the sim's own. The machine nobody is in just stands there.

@@ -2,12 +2,19 @@
 import * as THREE from 'three';
 import { N, C } from '../sim.js';
 import { FEEL } from '../feel.js';
+import { stance, depthOf } from '../lens.js';
 import { createDozer } from './dozer.js';
 import { createExcavator } from './excavator.js';
 import { createGems } from './gems.js';
+import { createGrounds } from './grounds.js';
+import { soilColor, surroundings } from './parts.js';
+import { createHand, createHoses } from './playthings.js';
+import { createDust } from './dust.js';
+import { createPhoto } from './photo.js';
+import { siloOnRay } from '../structures.js';
 import { clearPitch, abovePitch } from '../camera.js';
 import { createStructures, deckShadows } from './structures.js';
-import { landVertex, landFragment, soilVertex, soilFragment } from './shaders.js';
+import { landVertex, landFragment, landShadowVertex, landShadowFragment, soilVertex, soilFragment, HANDFUL } from './shaders.js';
 
 const W = (N - 1) * C;
 const MODELS = { dozer: createDozer, excavator: createExcavator };
@@ -36,6 +43,7 @@ export function createView(canvas, sim, machines) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(FEEL.camera.halfFov * 2), 1, 1, 400);
   const cam = { ...FEEL.camera.start };
+  const photo = createPhoto(renderer, scene, camera), { light } = photo;
 
   // ---------- land and water
   const heights = new Float32Array(N * N * 4), weights = new Uint8Array(N * N * 4), shadow = new Float32Array(N * N);
@@ -45,43 +53,50 @@ export function createView(canvas, sim, machines) {
   const cur = { value: new THREE.Vector3() }; // brush ring: x, z, radius (0 hides it)
   const surface = surfaceGeometry(), wall = wallGeometry();
   const add = (object, order) => { object.frustumCulled = false; object.renderOrder = order; scene.add(object); return object; };
+  const land = { H: { value: H }, M: { value: M }, S: { value: S }, bands, cur, ...light };
   const layer = (water, isWall, order) => add(new THREE.Mesh(isWall ? wall : surface, new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: landVertex, fragmentShader: landFragment,
-    uniforms: { H: { value: H }, M: { value: M }, S: { value: S }, bands, cur, wall: { value: isWall }, water: { value: water } },
+    uniforms: { ...land, wall: { value: isWall }, water: { value: water } },
     side: THREE.DoubleSide, forceSinglePass: true,
     ...(water && { // colours leave the shader already multiplied by alpha
       transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     }),
   })), order);
-  layer(0, 0, 0); layer(0, 1, 1);
+  const top = layer(0, 0, 0); layer(0, 1, 1);
+  top.castShadow = true;
+  top.customDepthMaterial = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: landShadowVertex, fragmentShader: landShadowFragment, uniforms: land, side: THREE.DoubleSide });
   layer(1, 0, 3); layer(1, 1, 4);
 
   // ---------- falling soil
   const px = { value: 1 };
-  const soil = add(new THREE.Points(new THREE.BufferGeometry(), new THREE.RawShaderMaterial({
-    glslVersion: THREE.GLSL3, vertexShader: soilVertex, fragmentShader: soilFragment, uniforms: { px },
+  const soil = add(new THREE.Points(new THREE.InstancedBufferGeometry(), new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, vertexShader: soilVertex, fragmentShader: soilFragment, uniforms: { px, ...light },
   })), 2);
   let room = 0;
   function placeSoil() {
     const n = sim.parcels.length;
+    soil.visible = n > 0;
+    if (!n) return;
     if (n > room) {
       room = Math.max(1024, n * 2);
       soil.geometry.dispose();
-      soil.geometry = new THREE.BufferGeometry().setAttribute('position',
-        new THREE.BufferAttribute(new Float32Array(room * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      const slot = width => new THREE.InstancedBufferAttribute(new Float32Array(room * width), width).setUsage(THREE.DynamicDrawUsage);
+      soil.geometry = new THREE.InstancedBufferGeometry().setAttribute('position', slot(3)).setAttribute('vol', slot(1));
+      soil.geometry.setDrawRange(0, HANDFUL);
     }
-    soil.visible = n > 0;
-    if (!n) return;
-    const at = soil.geometry.getAttribute('position');
-    for (let i = 0; i < n; i++) { const p = sim.parcels[i]; at.setXYZ(i, p.x, p.y, p.z); }
-    at.clearUpdateRanges(); at.addUpdateRange(0, n * 3); at.needsUpdate = true;
-    soil.geometry.setDrawRange(0, n);
+    const at = soil.geometry.getAttribute('position'), vol = soil.geometry.getAttribute('vol');
+    for (let i = 0; i < n; i++) { const p = sim.parcels[i]; at.setXYZ(i, p.x, p.y, p.z); vol.setX(i, p.vol); }
+    for (const a of [at, vol]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+    soil.geometry.instanceCount = n;
   }
 
+  surroundings(renderer);
   const gems = createGems(scene);
-  const sun = new THREE.DirectionalLight(0xfff2dc, 2.6); sun.position.set(-0.8, 0.75, -0.4);
-  scene.add(sun, new THREE.HemisphereLight(0xcfe6ff, 0x8a7a60, 1.6)); // the land has its own lighting in its shader
-  const models = Object.entries(machines).map(([id, m]) => MODELS[id](scene, sim, m)), structures = createStructures(scene), ghost = createStructures(scene, true);
+  const models = Object.fromEntries(Object.entries(machines).map(([id, m]) => [id, MODELS[id](scene, sim, m, light)])), dust = createDust(scene, sim, { px, ...light }), structures = createStructures(scene), grounds = createGrounds(scene, light, renderer), ghost = createStructures(scene, true);
+
+  const hand = createHand(scene), hoses = createHoses(scene, sim, grounds.height);
+  // What is around the land.
+  function dress(map) { dust.clear(); photo.setting(!!map.box, (map.box ?? map.lot).lawn); soilColor(!!map.box); grounds.show(map, photo.warmSun); hoses.forget(); }
 
   let seam; // the one in the texture
   function upload() {
@@ -96,7 +111,7 @@ export function createView(canvas, sim, machines) {
       const l = Math.min(1, loose[k] * 12) * (1 - tread[k] / 255 * 0.7), t = turf[k] && l < 0.5 ? 1 : 0, r = !t && packed[k] < 0.01, c = !t && !r && packed[k] - clay[k] < 0.01;
       weights[q] = t * 255; weights[q + 1] = t || r || c ? 0 : (1 - l) * 255; weights[q + 2] = l * 255; weights[q + 3] = c ? (1 - l) * 255 : 0; // whatever is left is rock
     }
-    deckShadows(sim, (x, z) => {
+    if (!photo.settings.on) deckShadows(sim, (x, z) => {
       const i = Math.round(x / C), j = Math.round(z / C), k = j * N + i;
       if (i >= 0 && j >= 0 && i < N && j < N) heights[k * 4 + 3] = Math.max(heights[k * 4 + 3], g[k] + 0.2); // light still comes through the grating
     });
@@ -111,40 +126,71 @@ export function createView(canvas, sim, machines) {
     if (swing) { const d = Math.atan2(-Math.cos(p.heading), -Math.sin(p.heading)) + (machine.tune.viewFrom ?? 0) - cam.yaw; cam.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * round; }
   }
 
-  const size = new THREE.Vector2();
+  const size = new THREE.Vector2(), sharp = { x: cam.x, y: cam.y, z: cam.z }; // sharp: what the lens is focused on
+  let closer = 1; // how much more the lens magnifies than the old one
   let raised = 0; // extra pitch, to see the machine over a pit wall
-  function look(seconds, overWalls) {
-    raised += ((overWalls ? clearPitch : abovePitch)(sim, cam) - cam.pitch - raised) * (1 - Math.exp(-FEEL.camera.follow.move * seconds));
-    const ratio = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
+  function look(seconds, overWalls, subject) { // subject: { x, z } of the ground to focus on
+    const { on, lens } = photo.settings, w = canvas.clientWidth, h = canvas.clientHeight;
+    const s = stance(cam.dist, cam.pitch, on ? lens : THREE.MathUtils.radToDeg(FEEL.camera.halfFov * 2)), dist = s.dist * Math.max(1, 1.15 / (w / h)), degrees = s.lens;
+    closer = s.dist / cam.dist;
+    const x = cam.x + (W / 2 - cam.x) * s.out, y = cam.y + FEEL.camera.bench.lift * s.out, z = cam.z + (W / 2 - cam.z) * s.out; // from the bench, the whole lot is the middle of the view
+    raised += ((overWalls ? clearPitch : abovePitch)(sim, { x, y, z, yaw: cam.yaw, pitch: s.pitch, dist }) - s.pitch - raised) * (1 - Math.exp(-FEEL.camera.follow.move * seconds));
+    const ratio = Math.min(devicePixelRatio || 1, on ? FEEL.photo.pixels : 2);
     renderer.getSize(size);
     if (size.x !== w || size.y !== h || renderer.getPixelRatio() !== ratio) {
       renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
-      camera.aspect = w / h; camera.updateProjectionMatrix();
     }
-    const dist = cam.dist * Math.max(1, 1.15 / camera.aspect), pitch = cam.pitch + raised, c = Math.cos(pitch);
-    camera.position.set(cam.x + Math.sin(cam.yaw) * c * dist, cam.y + Math.sin(pitch) * dist, cam.z + Math.cos(cam.yaw) * c * dist);
-    camera.lookAt(cam.x, cam.y, cam.z);
+    camera.fov = degrees; camera.aspect = w / h; camera.near = Math.max(1, dist * 0.05); camera.far = dist + 1900; camera.updateProjectionMatrix();
+    const pitch = s.pitch + raised, c = Math.cos(pitch);
+    camera.position.set(x + Math.sin(cam.yaw) * c * dist, y + Math.sin(pitch) * dist, z + Math.cos(cam.yaw) * c * dist);
+    camera.lookAt(x, y, z);
     camera.updateMatrixWorld();
+    const to = { x: subject.x, y: sim.heightAt(subject.x, subject.z), z: subject.z }, near = 1 - Math.exp(-FEEL.photo.refocus * seconds);
+    for (const k of ['x', 'y', 'z']) sharp[k] += (to[k] - sharp[k]) * near;
   }
 
   const ray = new THREE.Vector3();
-  function pick(clientX, clientY) { // walk along the ray until it goes under the ground
-    const b = canvas.getBoundingClientRect(), eye = camera.position;
-    ray.set((clientX - b.left) / b.width * 2 - 1, 1 - (clientY - b.top) / b.height * 2, 0.5).unproject(camera).sub(eye).normalize();
-    for (let t = 1; t < 260; t += 0.12) {
+  function aim(clientX, clientY) { // point the ray from the camera through a place on the page
+    const b = canvas.getBoundingClientRect();
+    ray.set((clientX - b.left) / b.width * 2 - 1, 1 - (clientY - b.top) / b.height * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+  }
+  function ground(most) { // walk along the ray until it goes under the ground, or has gone far enough
+    const eye = camera.position; let from = 1;
+    for (const [e, d, top] of [[eye.x, ray.x, W], [eye.z, ray.z, W]]) { // only the part over the land. From the bench that is a long way off
+      if (d === 0) continue;
+      const a = -e / d, b = (top - e) / d; from = Math.max(from, Math.min(a, b)); most = Math.min(most, Math.max(a, b) + 0.12);
+    }
+    for (let t = from; t < most; t += 0.12) {
       const x = eye.x + ray.x * t, y = eye.y + ray.y * t, z = eye.z + ray.z * t;
       if (x >= 0 && z >= 0 && x <= W && z <= W && y <= sim.heightAt(x, z)) return { x, z };
     }
     return null;
   }
+  function pick(clientX, clientY) { aim(clientX, clientY); return ground(camera.far); }
+  // The silo piece at a place on the page, or null. Hills hide them.
+  function siloAt(clientX, clientY) {
+    if (!sim.silos.length) return null;
+    aim(clientX, clientY);
+    const hit = siloOnRay(sim.silos.map(o => o.silo), camera.position, ray);
+    return hit && !ground(hit.t) ? hit.silo : null;
+  }
+  const mark = new THREE.Vector3();
+  function toScreen(x, y, z) { mark.set(x, y, z).project(camera); return { x: (mark.x + 1) / 2 * canvas.clientWidth, y: (1 - mark.y) / 2 * canvas.clientHeight }; }
+
+  // Raise dust, smoke and crumbs for what has just happened. heard: from Ears in mix.js.
+  function stir(seconds, heard) { dust.step(seconds, heard, machines, Object.fromEntries(Object.entries(models).map(([id, m]) => [id, m.stack()])), [hand.jet(), ...hoses.jets()].filter(Boolean)); }
+  // Show a tool in the player's hand, or none: see Tool.hand in tools.js.
+  function hold(seconds, held) { hand.place(seconds, held, held && sim.heightAt(held.x, held.z), cam.yaw); grounds.taken(held?.prop); }
+  // How far across the picture something is: -1 left, 1 right.
+  function across({ x, y, z }) { mark.set(x, y, z).project(camera); return Math.max(-1, Math.min(1, mark.x)); }
 
   function draw(cursor, radius, planned) { // planned: { pieces, ok } to preview, or null
     if (cursor) cur.value.set(cursor.x, cursor.z, radius); else cur.value.set(0, 0, 0);
-    px.value = canvas.height * 0.34;
-    upload(); placeSoil(); for (const m of models) m.place(); structures.place(sim); gems.place(sim);
+    px.value = canvas.height * 0.34 * closer;
+    upload(); placeSoil(); for (const m of Object.values(models)) m.place(); structures.place(sim); gems.place(sim); hoses.place();
     ghost.show(planned?.pieces, planned?.ok ? 0x5dff8a : 0xff4a3a);
-    renderer.render(scene, camera);
+    photo.render(depthOf(sharp, camera.position, camera.getWorldDirection(ray)), cam.dist);
   }
 
-  return { cam, look, pick, draw, follow };
+  return { cam, photo: photo.settings, air: dust.settings, stir, hold, across, renderer, dress, look, pick, siloAt, toScreen, draw, follow };
 }

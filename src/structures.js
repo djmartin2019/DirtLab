@@ -1,16 +1,17 @@
 // Draws the sim's structures. Rebuilt only when the list changes, which is when the map does.
 import * as THREE from 'three';
+import { soilPaint } from './parts.js';
 import { deckCorners, beltPoint, strips } from '../structures.js';
 
-const STEEL = 0x8b9097, FRAME = 0xd2452d, POST = 0x5c6067, RUBBER = 0x24262a, SOIL = 0xb5713f;
+const STEEL = 0x8b9097, FRAME = 0xd2452d, POST = 0x5c6067, RUBBER = 0x24262a;
 const BAR = 0.28; // spacing of the grating, metres
 
 // ghost: draw see-through, for a piece that is about to be placed.
 export function createStructures(scene, ghost = false) {
   const group = new THREE.Group(); scene.add(group);
   const paint = color => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...(ghost && { transparent: true, opacity: 0.55, depthWrite: false }) });
-  const mats = { steel: paint(STEEL), frame: paint(FRAME), post: paint(POST), rubber: paint(RUBBER), soil: paint(SOIL) };
-  const add = (parent, geometry, material) => { const m = new THREE.Mesh(geometry, material); m.renderOrder = 2; parent.add(m); return m; };
+  const mats = { steel: paint(STEEL), frame: paint(FRAME), post: paint(POST), rubber: paint(RUBBER), soil: ghost ? paint(0xb5713f) : soilPaint };
+  const add = (parent, geometry, material) => { const m = new THREE.Mesh(geometry, material); m.renderOrder = 2; m.castShadow = m.receiveShadow = !ghost; parent.add(m); return m; };
 
   function drawDeck(d) {
     // Local +x runs along the deck, +y is its upward normal, and the origin is at the start of its surface.
@@ -19,7 +20,7 @@ export function createStructures(scene, ghost = false) {
     g.matrixAutoUpdate = false; g.matrix.makeBasis(x, y, z).setPosition(...d.from); group.add(g);
     const count = Math.floor(l / BAR), bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.06, d.width), mats.steel, count), at = new THREE.Matrix4();
     for (let i = 0; i < count; i++) bars.setMatrixAt(i, at.makeTranslation((i + 0.5) * l / count, -0.03, 0));
-    bars.renderOrder = 2; bars.frustumCulled = false; g.add(bars);
+    bars.renderOrder = 2; bars.frustumCulled = false; bars.castShadow = bars.receiveShadow = !ghost; g.add(bars);
     for (const side of [-1, 1]) add(g, new THREE.BoxGeometry(l, 0.4, 0.16).translate(l / 2, -0.2, side * (d.width / 2 - 0.08)), mats.frame);
     for (const side of [-0.5, 0.5]) add(g, new THREE.BoxGeometry(l, 0.24, 0.12).translate(l / 2, -0.19, side * d.width / 2), mats.post);
     if (d.solid) { // steel sides down to the ground
@@ -43,9 +44,9 @@ export function createStructures(scene, ghost = false) {
     add(group, new THREE.BoxGeometry(l, 0.02, w).translate(x, y + 0.02, z), mats.rubber);
     const count = Math.round(l / BAR), bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.05, w), mats.steel, count), at = new THREE.Matrix4();
     for (let i = 0; i < count; i++) bars.setMatrixAt(i, at.makeTranslation(x - l / 2 + (i + 0.5) * l / count, y + 0.05, z));
-    bars.renderOrder = 2; bars.frustumCulled = false; group.add(bars);
+    bars.renderOrder = 2; bars.frustumCulled = false; bars.castShadow = bars.receiveShadow = !ghost; group.add(bars);
     for (const s of [-1, 1]) add(group, new THREE.BoxGeometry(l + 0.2, 0.07, 0.12).translate(x, y + 0.05, z + s * w / 2), mats.frame);
-    const moving = (geometry, material, n) => { const m = new THREE.InstancedMesh(geometry, material, n); m.renderOrder = 2; m.frustumCulled = false; group.add(m); return m; };
+    const moving = (geometry, material, n) => { const m = new THREE.InstancedMesh(geometry, material, n); m.renderOrder = 2; m.frustumCulled = false; m.castShadow = m.receiveShadow = !ghost; group.add(m); return m; };
     running.push({ b, index, turns: b.spans.map(d => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.atan2(d.sin, d.cos), Math.atan2(d.to[1] - d.from[1], d.run), 'YZX'))),
       cleats: moving(new THREE.BoxGeometry(0.06, 0.06, b.width - 0.2), mats.steel, Math.round(b.length / 0.5)),
       heaps: moving(new THREE.SphereGeometry(0.5, 8, 5), mats.soil, Math.round(b.length / 0.5)) });

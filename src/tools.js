@@ -4,6 +4,7 @@ import { $, say } from './page.js';
 
 export class Tool {
   static holds = true;       // holding the button uses it, instead of turning the camera
+  static prop = null;        // the plaything that does it, see playthings.js
   static bar = null;         // id of the row of controls it needs, if any
   constructor(input) {
     this.input = input;
@@ -14,6 +15,12 @@ export class Tool {
   get radius() { return 0; } // of the ring
   get holds() { return this.constructor.holds; }
   get bar() { return this.constructor.bar; }
+  // What to draw in the player's hand: see createHand() in playthings.js. Nothing while driving, unless it is in use.
+  get hand() {
+    const { prop } = this.constructor, { pointer, rig, sim } = this.input, busy = !!pointer.held && this.works;
+    return prop && this.cursor && (pointer.held || !rig.following) ? { prop, ...this.cursor, radius: this.radius, busy, amount: 1 - Math.exp(-sim.bucket / 25) } : null;
+  }
+  get works() { return true; } // whether holding does anything now
   hint() { return ''; }
   chosen() { say(this.hint()); }
   act() {}                   // once per simulation tick, before the step
@@ -40,10 +47,13 @@ class Brush extends Tool {
   }
 }
 class Dig extends Brush {
-  hint() { return 'Hold to dig. Steep banks will crumble.'; }
+  static prop = 'spade';
+  hint() { return 'Hold to dig with the spade. Steep banks will crumble.'; }
   dab(x, z, r, steps) { this.input.sim.dig(x, z, r, this.input.rates.dig / Math.sqrt(steps)); }
 }
 class Dump extends Brush {
+  static prop = 'bucket';
+  get works() { return this.input.sim.bucket > 0; }
   hint() { const { sim } = this.input; return sim.bucket > 0.05 ? `Hold to drop soil. Piles settle at about ${sim.tune.reposeDeg}°.` : 'The bucket is empty. Dig first.'; }
   dab(x, z, r, steps) {
     const { sim, rates } = this.input;
@@ -52,7 +62,8 @@ class Dump extends Brush {
   }
 }
 class Pour extends Brush {
-  hint() { return 'Hold to pour. Water runs to the lowest ground.'; }
+  static prop = 'can';
+  hint() { return 'Hold to pour from the watering can. Water runs to the lowest ground.'; }
   dab(x, z, r, steps) { this.input.sim.water.pour(x, z, r, this.input.rates.pour / steps); }
 }
 class Look extends Tool {

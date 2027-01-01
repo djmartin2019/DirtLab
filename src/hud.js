@@ -32,15 +32,14 @@ export class Hud {
     $('drift').textContent = Math.abs(s.total - sim.soilStart).toFixed(3);
   }
   watchSilos() {
-    const { silos } = this.sim, open = silos.some(o => o.open), label = open ? 'Shut silo' : 'Open silo';
-    $('gate').hidden = !silos.length; if ($('gate').textContent !== label) $('gate').textContent = label;
-    if (this.begins('full', silos.some(o => o.held > o.silo.capacity - 0.2))) this.tell('The silo is full. Press G to open it.');
+    const { silos } = this.sim, open = silos.some(o => o.open);
+    if (this.begins('full', silos.some(o => o.held > o.silo.capacity - 0.2))) this.tell('A silo is full. Point at it to open it.');
     if (this.ends('open', open) && silos.length && silos.every(o => o.held < 0.2)) this.tell('Now level it with the blade and drive across. The tracks pack it down.');
   }
   watchGround() {
     const { sim, input } = this, { gems } = sim, found = sim.uncovered();
-    if (this.begins('diamond', found > 0)) this.tell('Diamonds! There are more down here.');
-    if (this.begins('diamonds', found > 0 && found === gems.length)) this.tell('That is every diamond. What a hole!');
+    if (this.begins('marble', found > 0)) this.tell('Marbles! Somebody lost these. There are more down here.');
+    if (this.begins('marbles', found > 0 && found === gems.length)) this.tell('That is every marble. What a hole!');
     const flooded = this.was.flooded || input.map.id === 'yard' && sim.water.depth[Math.round(PIT.z / C) * N + Math.round(PIT.x / C)] > 0.15;
     if (this.begins('flooded', flooded)) this.tell('The pit is filling. Now dump soil in the ditch to dam it.'); // only the first time
   }
