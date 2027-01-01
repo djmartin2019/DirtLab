@@ -2,6 +2,8 @@
 import { FEEL } from '../feel.js';
 import { $, say } from './page.js';
 
+const SETTLE = 70; // ms before a press counts, so that a second finger can join
+
 export class Tool {
   static holds = true;       // holding the button uses it, instead of turning the camera
   static prop = null;        // the plaything that does it, see playthings.js
@@ -18,6 +20,7 @@ export class Tool {
   // What to draw in the player's hand: see createHand() in playthings.js. Nothing while driving, unless it is in use.
   get hand() {
     const { prop } = this.constructor, { pointer, rig, sim } = this.input, busy = !!pointer.held && this.works;
+    if (pointer.held && !pointer.hover && performance.now() - pointer.held.at < SETTLE) return null; // it may be the start of a pinch
     return prop && this.cursor && (pointer.held || !rig.following) ? { prop, ...this.cursor, radius: this.radius, busy, amount: 1 - Math.exp(-sim.bucket / 25) } : null;
   }
   get works() { return true; } // whether holding does anything now
@@ -39,7 +42,7 @@ class Brush extends Tool {
   act(now) {
     const { held } = this.input.pointer, at = this.cursor = this.target();
     if (held !== this.stroke) { this.stroke = held; this.last = null; }
-    if (!held || !at || now - held.at < 70) return; // short wait, so a second finger can join
+    if (!held || !at || now - held.at < SETTLE) return;
     this.markHold();
     const r = this.radius, from = this.last || at, steps = Math.max(1, Math.ceil(Math.hypot(at.x - from.x, at.z - from.z) / (r * 0.4)));
     for (let i = 1; i <= steps; i++) this.dab(from.x + (at.x - from.x) * i / steps, from.z + (at.z - from.z) * i / steps, r, steps);

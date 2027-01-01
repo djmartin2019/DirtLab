@@ -6,7 +6,7 @@ import { layLawn, levelLawn } from '../lot.js';
 import { SHADE, createPark, createShade } from './park.js';
 import { createFrame } from './sandbox.js';
 import { handTools, leftBehind } from './playthings.js';
-import { lawnVertex, lawnFragment } from './shaders.js';
+import { lawnVertex, lawnFragment, PLAIN_GRASS } from './shaders.js';
 
 const W = (N - 1) * C, SIDE = N - 1, THICK = 1.3, TUFTS = 15000;
 const RINGS = [0, 0.3, 0.7, 1.2, 2, 3, 4.2, 5.6, 7.2, 9, 11, 13.5, 16, 19, 22, 26, 30, 35, 50, 90, 180, 400, 900, 1700]; // metres out from the edge
@@ -54,10 +54,11 @@ export function createGrounds(scene, light, renderer) {
   lawn.frustumCulled = false; lawn.renderOrder = -1;
   const blades = new THREE.MeshLambertMaterial({ emissive: 0x10160a });
   blades.onBeforeCompile = s => { // trees shade the tufts as they do the lawn
-    Object.assign(s.uniforms, { shade: uniforms.shade, sand: uniforms.sand });
+    Object.assign(s.uniforms, { shade: uniforms.shade, sand: uniforms.sand, photo: uniforms.photo });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D shade; uniform int sand; varying float vDark;').replace('#include <begin_vertex>', `#include <begin_vertex>
 vec2 g=instanceMatrix[3].xz, off=max(-g,g-${W}); vDark=texture2D(shade,(g-${W / 2})/${SHADE.toFixed(1)}+.5).r*(sand==1?1.:smoothstep(1.,24.,length(max(off,0.))));`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDark;').replace('#include <opaque_fragment>', 'outgoingLight*=1.-.62*vDark;\n#include <opaque_fragment>');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDark; uniform int photo;').replace('#include <opaque_fragment>', `outgoingLight*=1.-.62*vDark; if(photo==0) outgoingLight*=pow(${PLAIN_GRASS},vec3(2.2))*1.9;
+#include <opaque_fragment>`);
   };
   const tufts = new THREE.InstancedMesh(tuft(), blades, TUFTS);
   tufts.receiveShadow = true; tufts.frustumCulled = false; tufts.renderOrder = 2;

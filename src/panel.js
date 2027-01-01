@@ -13,6 +13,6 @@ export function createPanel(container, sim, { rates, drivers, view }, sound) {
   slider(view.photo, 'lens', 'Lens (°, photo look)'); slider(view.photo, 'blur', 'Blur (photo look)');
   slider(view.air, 'dust', 'Dust'); slider(sound.settings, 'volume', 'Volume');
   gui.add({ restore: () => gui.reset() }, 'restore').name('Restore defaults');
-  if (innerWidth < 700) gui.close();
+  if (innerWidth < 700 || matchMedia('(pointer:coarse)').matches) gui.close(); // it would cover too much of a phone or tablet
   return gui;
 }

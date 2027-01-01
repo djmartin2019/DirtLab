@@ -92,7 +92,7 @@ export function createView(canvas, sim, machines) {
 
   surroundings(renderer);
   const gems = createGems(scene);
-  const models = Object.fromEntries(Object.entries(machines).map(([id, m]) => [id, MODELS[id](scene, sim, m, light)])), dust = createDust(scene, sim, { px, ...light }), structures = createStructures(scene), grounds = createGrounds(scene, light, renderer), ghost = createStructures(scene, true);
+  const models = Object.fromEntries(Object.entries(machines).map(([id, m]) => [id, MODELS[id](scene, sim, m, light)])), dust = createDust(scene, sim, { px, ...light }), structures = createStructures(scene, light), grounds = createGrounds(scene, light, renderer), ghost = createStructures(scene);
 
   const hand = createHand(scene), hoses = createHoses(scene, sim, grounds.height);
   // What is around the land.
