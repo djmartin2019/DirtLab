@@ -7,6 +7,7 @@ class Driver {
   tool = 'dig';  // the tool to pick up on getting in
   own = [];      // ids of controls that only show while in this machine
   keys = {};     // by what the key types, or by its place on the keyboard, such as KeyF
+  rides = 'tracks'; // what it stands on
   sliders = [];  // [setting in the machine's tune, label]. Limits are in RANGES
   constructor(input) { this.input = input; }
   get machine() { return this.input.machines[this.id]; }
@@ -65,4 +66,11 @@ class ExcavatorDriver extends Driver {
   }
 }
 
-export const DRIVERS = [DozerDriver, ExcavatorDriver];
+class TruckDriver extends Driver {
+  id = 'truck'; name = 'Dump truck'; start = 'truck'; rides = 'wheels';
+  help = 'It steers with its front wheels, so it needs room to turn';
+  tool = 'look';
+  sliders = [['speed', 'Truck speed (m/s)'], ['lock', 'Truck steering (rad)']];
+}
+
+export const DRIVERS = [DozerDriver, ExcavatorDriver, TruckDriver];

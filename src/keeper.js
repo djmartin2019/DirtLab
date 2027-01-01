@@ -16,6 +16,7 @@ export class Keeper {
     this.since = null;     // when the oldest change that is not saved was made
     this.last = 0;         // when the newest was
     this.played = null;    // when the player last did something that is not saved
+    this.missing = [];     // parts that the last record loaded did not have, such as a machine added since
     this.failed = () => {}; // called once, if saving does not work here
   }
   // The player did something.
@@ -42,9 +43,11 @@ export class Keeper {
   }
   read(id) { return this.attempt(() => this.store.read(id)); }
   // Load a record. False if there is none or it is no good. The world may then be half loaded, so build the map again.
+  // Whoever calls this puts whatever is `missing` somewhere.
   restore(record) {
     if (record?.format !== FORMAT || record.cells !== N) return false;
-    try { for (const name in this.parts) this.parts[name].load(record.parts[name]); } catch { return false; }
+    this.missing = Object.keys(this.parts).filter(name => name !== 'sim' && !(name in record.parts));
+    try { for (const name in this.parts) if (!this.missing.includes(name)) this.parts[name].load(record.parts[name]); } catch { return false; }
     this.worked = true; this.clear();
     return true;
   }

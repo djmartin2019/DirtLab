@@ -5,6 +5,7 @@ import { FEEL } from '../feel.js';
 import { stance, depthOf } from '../lens.js';
 import { createDozer } from './dozer.js';
 import { createExcavator } from './excavator.js';
+import { createTruck } from './truck.js';
 import { createGems } from './gems.js';
 import { createGrounds } from './grounds.js';
 import { soilColor, surroundings } from './parts.js';
@@ -17,7 +18,7 @@ import { createStructures, deckShadows } from './structures.js';
 import { landVertex, landFragment, landShadowVertex, landShadowFragment, soilVertex, soilFragment, HANDFUL } from './shaders.js';
 
 const W = (N - 1) * C;
-const MODELS = { dozer: createDozer, excavator: createExcavator };
+const MODELS = { dozer: createDozer, excavator: createExcavator, truck: createTruck };
 
 function surfaceGeometry() {
   const idx = new Uint32Array((N - 1) * (N - 1) * 6);

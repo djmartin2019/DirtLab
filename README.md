@@ -61,8 +61,8 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | Key | Any machine |
 |---|---|
 | `W` `A` `S` `D` | Drive |
-| `X` | Switch between bulldozer and excavator |
-| `T` | Flip back onto the tracks |
+| `X` | Switch between bulldozer, excavator and dump truck |
+| `T` | Flip the right way up |
 | `C` | Overview camera. Press it again to see the whole park |
 | `V` | Switch between the photo look and the plain one |
 | `M` | Sound on or off |

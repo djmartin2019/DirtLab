@@ -20,9 +20,10 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `blade.js`: `Blade` (`sim.blade`). Cutting, carrying and spilling.
   - `scoop.js`: `Scoop` (`sim.scoop`), the soil in the excavator's bucket.
   - `plant.js`: `Conveyor` and `Silo`, the working parts of belt and silo pieces (`sim.machines`, `sim.silos`).
-- `tracked.js`: `TrackedMachine`, a Rapier rigid body on two tracks: driving, walls, bumping into `others`, flipping. Same rules as `sim.js`, with its own `save()` and `load()`. Each machine extends it with a tool.
+- `tracked.js`: `TrackedMachine`, a Rapier rigid body on two tracks, or on wheels if a machine overrides `contacts()`, `yaw()` and `pivot`: driving, walls, bumping into `others`, flipping. Same rules as `sim.js`, with its own `save()` and `load()`. Each machine extends it with a tool.
+- `truck.js`: `Truck`, the dump truck, on four wheels. Its bed is only drawn for now: it cannot be loaded or tipped yet.
 - `dozer.js`: `Dozer`, which drives the blade. `excavator.js`: `Excavator`, which moves an arm and bucket. The soil they hold stays in the sim, in `sim.blade.load` and `sim.scoop.load`. `sim.bucket` is the Dig tool's, not the excavator's.
-- `scenarios.js`: the maps. Each entry has a name, a hint, a start for the dozer and one for the excavator (`digger`), and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
+- `scenarios.js`: the maps. Each entry has a name, a hint, a start for the dozer, one for the excavator (`digger`) and one for the `truck`, and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
 - `structures.js`: decks, posts, conveyor belts and silos as plain data, and the geometry to stand on them. A map lists its own. Each one is a separate piece, so that players can place them later.
 - `kit.js`: the pieces players can place, and the rules for where they fit and what they snap to. `plan()` returns the parts, `sim.build()` adds them under one group number and `sim.demolish()` takes that group away. Pieces that came with the map have no group and stay.
 - `camera.js`: where the camera may look from: over pit walls and silos, and never from underground. Also the path of a glide. No DOM.
@@ -38,10 +39,10 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
   - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders), `prompt.js` (the button over a silo).
   - `sound.js`: every sound, made from oscillators and noise. No recordings. `createDesk()` also takes an offline context, so levels can be measured without speakers.
-  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `grounds.js` (the lawn and everything else around the land), `sandbox.js` (the timber frame), `park.js` (the trees and playground), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share (toy materials, rounded parts, rams and tracks), `heap.js` for the soil they carry, `dust.js` for dust, exhaust, loose crumbs and water drops, `playthings.js` for the spade, bucket, watering can, hose and left-behind toys, `structures.js`, `gems.js`.
+  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `grounds.js` (the lawn and everything else around the land), `sandbox.js` (the timber frame), `park.js` (the trees and playground), `dozer.js`, `excavator.js` and `truck.js` for the machine models, `parts.js` for what they share (toy materials, rounded parts, rams and tracks), `heap.js` for the soil they carry, `dust.js` for dust, exhaust, loose crumbs and water drops, `playthings.js` for the spade, bucket, watering can, hose and left-behind toys, `structures.js`, `gems.js`.
   - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`, a voice in `sound.js` and a `stack()` on its model for the exhaust. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`, `hose.test.js`, `lot.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`, `hose.test.js`, `lot.test.js`, `truck.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -78,7 +79,8 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - Blades are entries in `FEEL.blades`: size, how deep they reach, how hard they pull. The angled blade sends all its spill to its trailing end. Changing blade leaves the load on the ground. The physics treats every blade as a flat edge: the U-blade's wings are only drawn.
 - The dozer rides on points along its tracks that read the ground height and push back like springs. The soil is not a Rapier collider. Load on the blade drags in proportion to its volume.
 - The excavator is point and dig: the bucket goes to the nearest place it can reach to the pointer, and `solveArm()` works out the joints. Hold to dig. Letting go always keeps the load. Only `empty()` (Space, or the Empty bucket button) drops it, so a stray swipe cannot. It takes soil from the top of a column down, so it cannot undercut a wall.
-- Both machines are always on the map and both run every tick. The player is in one of them.
+- All the machines are always on the map and all run every tick. The player is in one of them.
+- The truck steers with its front wheels and turns about its back axle. Its turn rate comes from its speed, so it cannot turn on the spot, and backing up steers like a car.
 - Tracks turn loose soil into packed soil by distance rolled, and squeeze some out sideways as ruts. Track marks (`tread`) let loose soil hold 45 degrees until it is disturbed. Packing keeps volume: packed soil is firmer, not denser. Blade cuts and digging loosen it again.
 - While the blade is down it holds its height above sea level, not above the tracks. Otherwise every dip drives it deeper.
 - Fixed tick of 1/60 s. Same inputs, same world.
@@ -104,7 +106,7 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - Trees shade the lawn but not the land, so their shade thins out toward a lot.
 - In the Sandbox, soil piled against the border can stand higher than the boards, as if against glass.
 - Machines are round when they bump into each other. The blade is not included.
-- Saves are one per map, in this browser only. If a map is open in two tabs, the last to save wins. Changing what `save()` returns breaks old saves: raise `FORMAT` in `src/keeper.js`, which drops them. A saved map does not pick up later changes to its `build()`.
+- Saves are one per map, in this browser only. If a map is open in two tabs, the last to save wins. Changing what `save()` returns breaks old saves: raise `FORMAT` in `src/keeper.js`, which drops them. A new machine does not need that: a save without it still opens, and the machine is put at its start. A saved map does not pick up later changes to its `build()`.
 - Water does not erode soil or weaken it.
 - The slump pass covers the whole grid whenever anything is moving. Chunks and sleeping regions come later.
 

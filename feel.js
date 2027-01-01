@@ -67,6 +67,14 @@ export const FEEL = {
     clear: 1.5,                                  // metres above the ground it carries at
     viewFrom: 0.55,                              // radians the camera sits to one side, so the arm does not hide the bucket
   },
+  // Dump truck. Same units.
+  truck: {
+    speed: 4.5, engine: 20000, brake: 300000, sideGrip: 200000, friction: 0.9, antiTip: 900000, packing: 0.15, squeeze: 0.2,
+    mass: 11000, length: 5.8, ride: 1.15,
+    wheelbase: 3.1, gauge: 2.3, trackWidth: 0.7, // trackWidth: of a tyre
+    wheel: 0.85, flat: 0.75,                     // radius of a wheel, and how much of it is flat on the ground
+    lock: 0.52, steerRate: 1.6,                  // furthest the front wheels turn, radians, and how fast
+  },
   // The machines' finish, 0 to 1. gloss: how polished the enamel is. chips: paint worn off the edges. sand: soil clinging on.
   toys: { gloss: 0.68, chips: 0.4, sand: 0.6 },
   // Loudness, 0 to 1. parkOnJob, workFromBench: what is left of each at the far end of the zoom.
@@ -113,6 +121,7 @@ export const RANGES = {
   waterDamp: [0.95, 1, 0.001],
   speed: [1, 6, 0.1],
   turnRate: [0.2, 2, 0.05],
+  lock: [0.2, 0.8, 0.02],
   loadDrag: [0, 40000, 1000],
   packing: [0, 0.5, 0.01],
   capacity: [0.5, 6, 0.1],

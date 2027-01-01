@@ -191,15 +191,15 @@ function sandbox() {
 }
 
 const NEAR = Math.PI / 2; // heading toward the viewer. -NEAR faces away
-// start: the dozer. digger: the excavator. Every map is somewhere in the same park:
+// Where each machine starts: start is the dozer, digger the excavator and truck the dump truck. Every map is somewhere in the same park:
 // box: it is the sandbox, see BOX. lot: it is a dirt lot in the lawn. lawn: how high that is. turn: radians the park is turned round it, so each looks out on something else.
 export const SCENARIOS = [
-  { id: 'sandbox', name: 'Sandbox', hint: 'It is summer and the sandbox is all yours. Dig something.', start: { x: 21, z: 34, heading: 0 }, digger: { x: 41, z: 37, heading: -NEAR }, view: { y: 4, z: 30, dist: 78 }, box: BOX, build: sandbox },
-  { id: 'yard', name: 'Pond and pit', hint: 'Dig through the bank between the pond and the ditch.', start: FEEL.dozer.start, digger: { x: 16, z: 40, heading: 0 }, lot: { lawn: 4, turn: 0.7 }, build: yard },
-  { id: 'hillside', name: 'Hillside', hint: 'Drive up the track, then cut a new bench of your own into the slope.', start: { x: 26, z: 55, heading: Math.PI }, digger: { x: 31, z: 51, heading: Math.PI }, lot: { lawn: 3, turn: -0.25 }, build: hillside },
-  { id: 'ravine', name: 'Ravine', hint: 'Ford the stream, fill the narrow neck to cross it, or block it and see where the water goes.', start: { x: 16, z: 34, heading: 0 }, digger: { x: 13, z: 40, heading: 0 }, lot: { lawn: 5, turn: -0.9 }, build: ravine },
-  { id: 'landslide', name: 'Landslide', hint: 'The road is under there. Dig at the bottom and more comes down, or take the ramp and work from the top.', start: { x: 32, z: 50, heading: -NEAR }, digger: { x: 38, z: 44, heading: 0 }, lot: { lawn: 3, turn: 0.3 }, build: landslide },
-  { id: 'flood', name: 'Rising lake', hint: 'The lake is rising and the old bank has a gap. Fill it, or let it come.', start: { x: 34, z: 52, heading: -NEAR }, digger: { x: 26, z: 57, heading: -NEAR }, lot: { lawn: 4, turn: 1.3 }, build: flood },
-  { id: 'works', name: 'Dirt works', hint: 'The road has a gap. Push dirt onto the grate to fill the silo, point at the silo to open it, then level it and drive across.', start: { x: 40.5, z: 50, heading: Math.PI }, digger: { x: 35, z: 44, heading: NEAR }, lot: { lawn: 4, turn: -0.5 }, build: works },
-  { id: 'bigdig', name: 'Big Dig', hint: 'Dig. Something shiny is buried at the very bottom.', start: { x: DIG.x, z: 55, heading: -NEAR }, digger: { x: 26, z: 56, heading: -NEAR }, view: { y: 21, z: 34 }, lot: { lawn: 24, turn: 0.15 }, build: bigDig },
+  { id: 'sandbox', name: 'Sandbox', hint: 'It is summer and the sandbox is all yours. Dig something.', start: { x: 21, z: 34, heading: 0 }, digger: { x: 41, z: 37, heading: -NEAR }, truck: { x: 48, z: 38, heading: NEAR / 2 }, view: { y: 4, z: 30, dist: 78 }, box: BOX, build: sandbox },
+  { id: 'yard', name: 'Pond and pit', hint: 'Dig through the bank between the pond and the ditch.', start: FEEL.dozer.start, digger: { x: 16, z: 40, heading: 0 }, truck: { x: 9, z: 42, heading: NEAR }, lot: { lawn: 4, turn: 0.7 }, build: yard },
+  { id: 'hillside', name: 'Hillside', hint: 'Drive up the track, then cut a new bench of your own into the slope.', start: { x: 26, z: 55, heading: Math.PI }, digger: { x: 31, z: 51, heading: Math.PI }, truck: { x: 37, z: 54, heading: -NEAR }, lot: { lawn: 3, turn: -0.25 }, build: hillside },
+  { id: 'ravine', name: 'Ravine', hint: 'Ford the stream, fill the narrow neck to cross it, or block it and see where the water goes.', start: { x: 16, z: 34, heading: 0 }, digger: { x: 13, z: 40, heading: 0 }, truck: { x: 7, z: 36, heading: NEAR }, lot: { lawn: 5, turn: -0.9 }, build: ravine },
+  { id: 'landslide', name: 'Landslide', hint: 'The road is under there. Dig at the bottom and more comes down, or take the ramp and work from the top.', start: { x: 32, z: 50, heading: -NEAR }, digger: { x: 38, z: 44, heading: 0 }, truck: { x: 46, z: 50, heading: 0 }, lot: { lawn: 3, turn: 0.3 }, build: landslide },
+  { id: 'flood', name: 'Rising lake', hint: 'The lake is rising and the old bank has a gap. Fill it, or let it come.', start: { x: 34, z: 52, heading: -NEAR }, digger: { x: 26, z: 57, heading: -NEAR }, truck: { x: 20, z: 53, heading: -NEAR * 1.5 }, lot: { lawn: 4, turn: 1.3 }, build: flood },
+  { id: 'works', name: 'Dirt works', hint: 'The road has a gap. Push dirt onto the grate to fill the silo, point at the silo to open it, then level it and drive across.', start: { x: 40.5, z: 50, heading: Math.PI }, digger: { x: 35, z: 44, heading: NEAR }, truck: { x: 38, z: 37, heading: -NEAR }, lot: { lawn: 4, turn: -0.5 }, build: works },
+  { id: 'bigdig', name: 'Big Dig', hint: 'Dig. Something shiny is buried at the very bottom.', start: { x: DIG.x, z: 55, heading: -NEAR }, digger: { x: 26, z: 56, heading: -NEAR }, truck: { x: 20, z: 53, heading: Math.PI }, view: { y: 21, z: 34 }, lot: { lawn: 24, turn: 0.15 }, build: bigDig },
 ];

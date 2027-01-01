@@ -26,6 +26,7 @@ export class Ears {
   // Everything on a machine that hydraulics move, each in units of its top speed.
   posture(m) {
     const t = m.tune;
+    if (m === this.machines.truck) return { heading: m.heading, joints: [] };
     return { heading: m.heading, joints: m.arm ? [m.arm.swing / t.swingRate, m.arm.r / t.reachRate, m.arm.y / t.liftRate, m.arm.curl / 4] : [(this.sim.blade.down ? m.hold : m.lift) / t.bladeRate, m.slant / FEEL.blade.swingRate] };
   }
   listen(seconds) {
@@ -42,9 +43,9 @@ export class Ears {
     let moving = 0; // m3 per second that blades, buckets and spades push about
     for (const id in this.machines) {
       const m = this.machines[id], h = heard[id], a = this.was[id], b = this.was[id] = this.posture(m), speed = m.speed();
-      const roll = Math.min(1, Math.abs(speed) / m.tune.speed + Math.abs(b.heading - a.heading) / seconds / m.tune.turnRate * 0.6);
+      const spin = m.tune.turnRate ? Math.abs(b.heading - a.heading) / seconds / m.tune.turnRate : 0, roll = Math.min(1, Math.abs(speed) / m.tune.speed + spin * 0.6); // wheels only turn it by rolling
       const rams = Math.min(1, b.joints.reduce((s, q, i) => s + Math.abs(q - a.joints[i]), 0) / seconds);
-      const carried = m.arm ? 0 : sim.blade.load / sim.blade.capacity, strain = m.arm ? (m.job === 'dig' ? 0.35 : 0) : carried * Math.min(1, roll * 4) * 0.55;
+      const carried = m === this.machines.dozer ? sim.blade.load / sim.blade.capacity : 0, strain = m.arm ? (m.job === 'dig' ? 0.35 : 0) : carried * Math.min(1, roll * 4) * 0.55;
       if (carried) moving += sim.blade.load * Math.max(0, speed);
       h.speed = speed; h.roll = near(h.roll, roll < 0.02 ? 0 : roll); h.rams = near(h.rams, rams < 0.03 ? 0 : rams);
       h.effort = near(h.effort, Math.min(1, roll * 0.45 + strain + h.rams * 0.3));

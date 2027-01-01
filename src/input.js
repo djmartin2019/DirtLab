@@ -135,6 +135,7 @@ export class Input {
       this.sim.load(map.build().save());
       for (const d of this.drivers) d.machine.place(map[d.start]);
     }
+    else for (const d of this.drivers) if (this.keeper.missing.includes(d.id)) d.machine.place(map[d.start]); // saved before there was one
     for (const d of this.drivers) d.arrive();
     this.showMap(map); this.rig.arrive(map, opening);
     if (kept) say('Welcome back. Everything is as you left it.');
