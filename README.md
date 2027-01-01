@@ -4,7 +4,7 @@
 
 Dirt Lab is a construction sandbox that runs in your browser. Take an excavator to the bottom of a 20 metre pit, push a landslide off a buried road, or cut through a bank and watch a pond drain down the hill. There are no timers, no scores and no way to lose. There's just a lot of dirt, and machines to move it with.
 
-![An open-pit mine with bands of dirt and clay, and an excavator among diamonds at the bottom](docs/screenshots/big-dig.jpg)
+![A sandbox in a summer park, with toy machines at work in the sand and swings, a slide and trees behind](docs/screenshots/park.jpg)
 
 ## The dirt is the game
 
@@ -15,9 +15,11 @@ In Dirt Lab, soil never appears or disappears. Every scoop comes from somewhere 
 - **The ground has layers.** Dig through grass, dirt and bands of clay to reach solid rock.
 - **Nothing is ruined.** Undo is always there, even for a flood.
 
+![An open-pit mine with bands of dirt and clay, and an excavator among marbles at the bottom](docs/screenshots/big-dig.jpg)
+
 | | |
 |:---:|:---:|
-| ![An excavator swinging a full bucket toward a pile of soil](docs/screenshots/excavator.jpg) | ![Water pouring from a hilltop pond through a cut bank into a pit](docs/screenshots/water.jpg) |
+| ![An excavator holding a full bucket beside a round pit](docs/screenshots/excavator.jpg) | ![Water pouring from a hilltop pond through a cut bank into a pit](docs/screenshots/water.jpg) |
 | **Dig with the excavator.** Point, hold, and the arm does the rest. | **Let the water out.** Then try to stop it. |
 | ![A bulldozer cutting into a hillside of loose soil that covers a road](docs/screenshots/landslide.jpg) | ![A conveyor climbing to a silo over a gap in a road, beside a steel bridge](docs/screenshots/dirt-works.jpg) |
 | **Clear a landslide.** Dig at the bottom and more comes down. | **Build a dirt works.** Conveyors, silos, ramps and bridges. |
@@ -50,7 +52,7 @@ All in the same park.
 | **Dirt works** | A conveyor, a silo and a hole in the road. |
 | **Big Dig** | About 20 metres of dirt and clay, with something shiny at the bottom. |
 
-![An excavator on the pit floor, surrounded by diamonds](docs/screenshots/diamonds.jpg)
+![An excavator on the pit floor, surrounded by lost marbles](docs/screenshots/marbles.jpg)
 
 ## Controls
 
