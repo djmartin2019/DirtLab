@@ -62,7 +62,8 @@ export function createDesk(ctx) {
   // One turn of a four-cylinder engine. The cylinders are not quite equal, which gives the lumpy idle.
   const turn = (() => { const n = 130, re = new Float32Array(n), im = new Float32Array(n); for (let k = 1; k < n; k++) { const a = (k % 4 ? 0.2 : 1) / k ** 0.75, p = k * 2.4 + Math.sin(k * 7.3); re[k] = a * Math.cos(p); im[k] = a * Math.sin(p); } return ctx.createPeriodicWave(re, im); })();
   const click = ctx.createWaveShaper(); click.curve = Float32Array.from({ length: 257 }, (_, i) => Math.max(0, i / 128 - 1) ** 2); // leaves only the peaks
-  function machine({ idle, full, tone }) {
+  // clank: how much its tracks are heard. Tyres only crunch.
+  function machine({ idle, full, tone, clank = 1 }) {
     const place = pan(0, work), all = gain(0, place);
     const muffler = filter('lowpass', tone, 0.8, all), body = gain(0, muffler), engine = osc(turn, idle / 4, body);
     const clatter = gain(0, all), beat = osc(turn, idle / 4, gain(0, clatter.gain)); beat.disconnect(); const knock = gain(0, clatter.gain); beat.connect(knock); play(white, filter('bandpass', 1900, 0.8, clatter));
@@ -75,10 +76,10 @@ export function createDesk(ctx) {
       ease(all.gain, loud, 0.1); ease(place.pan, side, 0.1);
       ease(body.gain, feel.engine * (0.85 + 1.35 * effort)); ease(muffler.frequency, tone * (0.6 + 1.9 * effort), 0.12); ease(knock.gain, feel.engine * (0.18 + 0.4 * effort));
       ease(pump.gain, feel.rams * rams); ease(whine.frequency, 250 + 190 * rams + 50 * effort, 0.1); ease(second.frequency, 378 + 285 * rams, 0.1);
-      ease(links.gain, feel.tracks * roll * 2.6); ease(step.frequency, Math.max(1.5, Math.abs(speed) / 0.135 * 0.5 + roll * 2), 0.08);
+      ease(links.gain, feel.tracks * roll * 2.6 * clank); ease(step.frequency, Math.max(1.5, Math.abs(speed) / 0.135 * 0.5 + roll * 2), 0.08);
     };
   }
-  const voices = { dozer: machine({ idle: 29, full: 58, tone: 640 }), excavator: machine({ idle: 36, full: 62, tone: 760 }) };
+  const voices = { dozer: machine({ idle: 29, full: 58, tone: 640 }), excavator: machine({ idle: 36, full: 62, tone: 760 }), truck: machine({ idle: 25, full: 70, tone: 560, clank: 0.15 }) };
 
   // ---------- soil, water and belts
   const sand = gain(0, work), rush = filter('bandpass', 2300, 0.45, sand); play(white, rush, 0.85); play(grains, filter('highpass', 1500, 0.4, gain(1.6, sand))); play(pink, filter('lowpass', 240, 0.5, gain(0.7, sand)));

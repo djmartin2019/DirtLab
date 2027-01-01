@@ -1,7 +1,8 @@
 // The dozer: a tracked machine that pushes a blade. No rendering, no DOM.
 import { DT } from './sim.js';
 import { FEEL } from './feel.js';
-import { TrackedMachine, clamp, rotate } from './tracked.js';
+import { TrackedMachine, clamp } from './tracked.js';
+import { rotate } from './vector.js';
 
 const HULL = [[-0.97, 1.67, 0.7], [0.27, 1.67, 0.7], [1.45, 1, 0.55], [-1.37, 0.7, 0.6]]; // roof, hood and rear
 

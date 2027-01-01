@@ -1,10 +1,11 @@
-// Anything that drives on two tracks: a Rapier rigid body. No rendering, no DOM.
+// Anything that drives: a Rapier rigid body on two tracks, or on whatever contacts() says. No rendering, no DOM.
 // The soil is not a Rapier collider. Points along each track read the ground height from the sim and
 // push back like stiff springs, so the ground can change every tick at no cost.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { N, C, DT } from './sim.js';
 import { FEEL } from './feel.js';
 import { deckUnder, deckCorners, strips } from './structures.js';
+import { dot, cross, rotate } from './vector.js';
 
 export const loadPhysics = () => RAPIER.init();
 
@@ -17,15 +18,9 @@ const STEP = FEEL.blade.bank;      // ground this far above a point on the dozer
 const MAX_DENT = 0.3;   // cap on spring travel, so a sudden bank cannot launch the dozer
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
-const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
-export const rotate = (q, v) => {
-  const t = cross(q, v), u = cross(q, t);
-  return { x: v.x + 2 * (q.w * t.x + u.x), y: v.y + 2 * (q.w * t.y + u.y), z: v.z + 2 * (q.w * t.z + u.z) };
-};
 
 // A machine extends this with its tool. It passes its entry in FEEL and the corners of its upper body, and calls
-// place() itself once it is ready. Overrides: place, drag, probes, step, save, load.
+// place() itself once it is ready. Overrides: place, drag, probes, step, save, load. One on wheels also overrides contacts, patch, pivot and yaw. One that carries soil overrides heft.
 export class TrackedMachine {
   constructor(sim, tune, corners) {
     this.sim = sim;
@@ -39,13 +34,21 @@ export class TrackedMachine {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCanSleep(false));
     this.world.createCollider(RAPIER.ColliderDesc.cuboid(length / 2, ride * 0.7, (gauge + trackWidth) / 2).setMass(mass).setFriction(0), body);
     this.handle = body.handle;
-    this.feet = [];
-    for (const z of [-gauge / 2, gauge / 2]) for (let i = 0; i < POINTS; i++) this.feet.push({ x: (i / (POINTS - 1) - 0.5) * length * 0.92, y: -ride, z });
+    this.feet = this.contacts();
     // Corners of the upper body. They only rub, and only matter once it has rolled over.
     this.hull = corners.flatMap(([x, y, z]) => [-1, 1].map(side => ({ x, y, z: z * side, rubs: true })));
     this.solids = []; this.builtFor = null; // colliders for the sim's structures, and the list they came from
   }
   get girth() { return this.tune.length * 0.55; } // metres from its centre that other machines keep out of
+  // Where it stands on the ground: points below the centre of mass. patch: the ground each one presses on.
+  contacts() {
+    const { length, gauge, ride } = this.tune;
+    return [-gauge / 2, gauge / 2].flatMap(z => Array.from({ length: POINTS }, (_, i) => ({ x: (i / (POINTS - 1) - 0.5) * length * 0.92, y: -ride, z })));
+  }
+  get patch() { return { length: this.tune.length * 0.92 / (POINTS - 1), width: this.tune.trackWidth }; }
+  get pivot() { return 0; }                          // it turns about this point, metres ahead of its centre
+  yaw(turn) { return turn * this.tune.turnRate; }    // radians per second it tries to turn at, to the left
+  get heft() { return 1; }                           // its weight with what it carries, over its weight empty
   // For a tool to override.
   drag() { return 0; }    // N, pushing back while it drives forward
   probes() { return []; } // points on the tool that walls stop: [[local point, height(x, z) of what stops it]]
@@ -118,7 +121,7 @@ export class TrackedMachine {
     const b = this.body, t = this.tune, q = b.rotation(), at = b.translation(), lin = b.linvel(), ang = b.angvel();
     const weight = t.mass * G, share = weight / this.feet.length, spring = share / SINK;
     const damping = 2 * BOUNCE * t.mass * Math.sqrt(G / SINK) / this.feet.length;
-    const fwd = this.forward(), idle = drive === 0;
+    const fwd = this.forward(), idle = drive === 0, yaw = { x: 0, y: this.yaw(turn), z: 0 }, { patch, pivot, heft } = this;
     b.resetForces(true); b.resetTorques(true);
     this.onDeck = false;
     const surface = (x, z) => this.sim.surfaceAt(x, z);
@@ -152,15 +155,16 @@ export class TrackedMachine {
       const across = dot(fwd, n);
       let along = { x: fwd.x - n.x * across, y: fwd.y - n.y * across, z: fwd.z - n.z * across };
       const l = Math.hypot(along.x, along.y, along.z) || 1; along = { x: along.x / l, y: along.y / l, z: along.z / l };
-      const side = cross(along, n), want = cross({ x: 0, y: turn * t.turnRate, z: 0 }, r);
+      const side = cross(along, n), want = cross(yaw, pivot ? { x: r.x - fwd.x * pivot, y: r.y - fwd.y * pivot, z: r.z - fwd.z * pivot } : r);
       const load = Math.min(2, press / weight);
-      let f = foot.rubs ? -dot(v, along) * t.engine * load : (drive * t.speed + dot(want, along) - dot(v, along) - this.creep * 2) * (idle ? t.brake : t.engine) * load;
+      let f = foot.rubs ? -dot(v, along) * t.engine * load : (drive * t.speed + dot(want, along) - dot(v, along) - this.creep * 2) * (idle ? t.brake : t.engine / heft) * load; // the same engine moves more weight
+      if (idle && t.stop && !foot.rubs) { const most = t.stop * press / heft; f = clamp(f, -most, most); }
       let s = ((foot.rubs ? 0 : dot(want, side)) - dot(v, side)) * t.sideGrip * load;
       const grip = t.friction * press, asked = Math.hypot(f, s);
       if (asked > grip) { f *= grip / asked; s *= grip / asked; }
       // Packing goes by distance rolled, so a slow pass and a fast one do the same.
       const rolled = Math.hypot(dot(v, along), dot(v, side)) * DT;
-      if (!foot.rubs && !deck && rolled > 1e-5) this.sim.tamp(p.x, p.z, this.heading, t.length * 0.92 / (POINTS - 1), t.trackWidth, t.packing * rolled * load * this.feet.length, t.squeeze, Math.ceil(rolled * 200));
+      if (!foot.rubs && !deck && rolled > 1e-5) this.sim.tamp(p.x, p.z, this.heading, patch.length, patch.width, t.packing * heft * rolled * load * this.feet.length, t.squeeze, Math.ceil(rolled * 200));
       b.addForceAtPoint({
         x: n.x * press + along.x * f + side.x * s, y: n.y * press + along.y * f + side.y * s, z: n.z * press + along.z * f + side.z * s,
       }, p, true);

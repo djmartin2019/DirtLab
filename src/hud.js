@@ -27,7 +27,7 @@ export class Hud {
     const { sim, input } = this, s = sim.soil();
     for (const id of ['bucket', 'air', 'machines']) show(id, s[id]);
     $('machines').parentNode.hidden = !sim.machines.length;
-    for (const d of input.drivers) { show(d.gauge, s[d.gauge]); $(d.gauge).parentNode.hidden = input.driver !== d && s[d.gauge] < 0.05; }
+    for (const d of input.drivers) if (d.gauge) { show(d.gauge, s[d.gauge]); $(d.gauge).parentNode.hidden = input.driver !== d && s[d.gauge] < 0.05; }
     $('soil').textContent = Math.round(s.ground).toLocaleString('en-US') + ' m³';
     $('drift').textContent = Math.abs(s.total - sim.soilStart).toFixed(3);
   }
@@ -44,8 +44,8 @@ export class Hud {
     if (this.begins('flooded', flooded)) this.tell('The pit is filling. Now dump soil in the ditch to dam it.'); // only the first time
   }
   watchTilt() {
-    const { id, machine } = this.input.driver, over = machine.tipped(), name = 'tipped ' + id;
-    if (this.was[name] && !over) this.tell('Back on its tracks.');
+    const { id, machine, rides } = this.input.driver, over = machine.tipped(), name = 'tipped ' + id;
+    if (this.was[name] && !over) this.tell(`Back on its ${rides}.`);
     if (this.begins(name, over)) this.tell('It is on its side. Press T or Flip.');
   }
 }

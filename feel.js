@@ -67,6 +67,22 @@ export const FEEL = {
     clear: 1.5,                                  // metres above the ground it carries at
     viewFrom: 0.55,                              // radians the camera sits to one side, so the arm does not hide the bucket
   },
+  // Dump truck. Same units.
+  truck: {
+    speed: 4.5, engine: 20000, brake: 300000, sideGrip: 200000, friction: 0.9, antiTip: 900000, packing: 0.15, squeeze: 0.2,
+    mass: 11000, length: 5.8, ride: 1.15,
+    heavy: 0.6, stop: 0.8,                       // heavy: weight of a full load, over the truck's own. stop: hardest it brakes when empty, 1 is its own weight
+    wheelbase: 3.1, gauge: 2.3, trackWidth: 0.7, // trackWidth: of a tyre
+    wheel: 0.85, flat: 0.75,                     // radius of a wheel, and how much of it is flat on the ground
+    lock: 0.52, steerRate: 1.6,                  // furthest the front wheels turn, radians, and how fast
+    // The bed, in metres from the centre of mass. x runs forward: tail, back of the soil, front wall, end of the lip over the cab, nose.
+    // y: floor, sides, and top, the highest point. half, wide: to the sides of the soil and of the truck. area: m2 the soil spreads over.
+    bed: { capacity: 7.5, tail: -3.05, back: -2.9, front: 0.72, lip: 2.5, nose: 3.2, floor: 0.77, side: 1.97, top: 2.6, half: 1.35, wide: 1.56, area: 8.6,
+      holds: 0.72, pour: 9,                      // holds: how upright it must be to keep its soil, 1 is level. pour: m3/s it loses when it is not
+      // Tipping. hinge: what it turns about. rim: height of the tail's edge. tilt: as far as it goes, radians. raise, lower: radians/s.
+      // slide, clear: how steep the floor is when soil starts to slide and when all of it has gone. slideRate: m3/s out of the back.
+      hinge: { x: -2.3, y: 0.62 }, rim: 1.15, tilt: 0.95, raise: 0.5, lower: 0.7, slide: 0.35, clear: 0.7, slideRate: 3.5 },
+  },
   // The machines' finish, 0 to 1. gloss: how polished the enamel is. chips: paint worn off the edges. sand: soil clinging on.
   toys: { gloss: 0.68, chips: 0.4, sand: 0.6 },
   // Loudness, 0 to 1. parkOnJob, workFromBench: what is left of each at the far end of the zoom.
@@ -113,6 +129,8 @@ export const RANGES = {
   waterDamp: [0.95, 1, 0.001],
   speed: [1, 6, 0.1],
   turnRate: [0.2, 2, 0.05],
+  lock: [0.2, 0.8, 0.02],
+  heavy: [0, 1.5, 0.05],
   loadDrag: [0, 40000, 1000],
   packing: [0, 0.5, 0.01],
   capacity: [0.5, 6, 0.1],

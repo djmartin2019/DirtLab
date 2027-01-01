@@ -4,6 +4,7 @@ import { SCENARIOS } from '../scenarios.js';
 import { loadPhysics } from '../tracked.js';
 import { Dozer } from '../dozer.js';
 import { Excavator } from '../excavator.js';
+import { Truck } from '../truck.js';
 import { $, say } from './page.js';
 import { createView } from './view.js';
 import { Input } from './input.js';
@@ -20,7 +21,7 @@ else say('This needs WebGL 2, which this browser has turned off.');
 
 async function start() {
   const map = SCENARIOS.find(m => '#' + m.id === location.hash) || SCENARIOS[0], sim = map.build();
-  const dozer = new Dozer(sim, map.start), excavator = new Excavator(sim, map.digger), machines = { dozer, excavator };
+  const dozer = new Dozer(sim, map.start), excavator = new Excavator(sim, map.digger), truck = new Truck(sim, map.truck), machines = { dozer, excavator, truck };
   for (const m of Object.values(machines)) m.others = Object.values(machines).filter(o => o !== m);
   const view = createView(canvas, sim, machines), input = new Input(canvas, sim, machines, view, map), hud = new Hud(sim, input), ears = new Ears(sim, machines), sound = new Sound();
   createPanel(document.querySelector('main'), sim, input, sound); input.wireSound(sound);
@@ -45,6 +46,6 @@ async function start() {
     if (frame++ % 6 === 0) { hud.update(); input.keeper.tick(now); }
     requestAnimationFrame(loop);
   }
-  window.lab = { sim, dozer, excavator, cam: view.cam, view, input, keeper: input.keeper, ears, sound }; // for poking at from the console
+  window.lab = { sim, dozer, excavator, truck, cam: view.cam, view, input, keeper: input.keeper, ears, sound }; // for poking at from the console
   requestAnimationFrame(loop);
 }

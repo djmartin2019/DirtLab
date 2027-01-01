@@ -20,7 +20,7 @@ In Dirt Lab, soil never appears or disappears. Every scoop comes from somewhere 
 | | |
 |:---:|:---:|
 | ![An excavator holding a full bucket beside a round pit](docs/screenshots/excavator.jpg) | ![Water pouring from a hilltop pond through a cut bank into a pit](docs/screenshots/water.jpg) |
-| **Dig with the excavator.** Point, hold, and the arm does the rest. | **Let the water out.** Then try to stop it. |
+| **Dig with the excavator.** Point, hold, and the arm does the rest. Three scoops fill the dump truck. | **Let the water out.** Then try to stop it. |
 | ![A bulldozer cutting into a hillside of loose soil that covers a road](docs/screenshots/landslide.jpg) | ![A conveyor climbing to a silo over a gap in a road, beside a steel bridge](docs/screenshots/dirt-works.jpg) |
 | **Clear a landslide.** Dig at the bottom and more comes down. | **Build a dirt works.** Conveyors, silos, ramps and bridges. |
 
@@ -61,8 +61,8 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | Key | Any machine |
 |---|---|
 | `W` `A` `S` `D` | Drive |
-| `X` | Switch between bulldozer and excavator |
-| `T` | Flip back onto the tracks |
+| `X` | Switch between bulldozer, excavator and dump truck |
+| `T` | Flip the right way up |
 | `C` | Overview camera. Press it again to see the whole park |
 | `V` | Switch between the photo look and the plain one |
 | `M` | Sound on or off |
@@ -74,6 +74,10 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | Point | Move the bucket |
 | Hold the mouse button | Dig |
 | `Space` | Empty the bucket |
+
+| Input | Dump truck |
+|---|---|
+| `Space` | Hold to tip the bed. Let go to bring it down |
 
 | Key | Bulldozer |
 |---|---|

@@ -65,3 +65,10 @@ export function siloHeap(length, width) {
   const at = (u, v) => 0.34 * Math.cos((u - 0.5) * Math.PI) * Math.cos((v - 0.5) * Math.PI) - 0.34 * 4 / Math.PI ** 2;
   return sheet(24, 24, (u, v) => { const x = (u - 0.5) * length, z = (v - 0.5) * width; return [x, at(u, v) + 0.16 * lumps(x + 4, z + 1), z]; }, 26);
 }
+// The soil in the truck's bed, 1 m high in the middle and 0 at the sides. The truck's model scales it to the room there is.
+export function bedHeap(length, width) {
+  return sheet(30, 24, (u, v) => {
+    const x = (u - 0.5) * length, z = (v - 0.5) * width, rim = (1 - (2 * u - 1) ** 6) * (1 - (2 * v - 1) ** 6);
+    return [x, rim * (0.35 + 0.65 * Math.cos((u - 0.5) * 2.7) * Math.cos((v - 0.5) * 2.7)) + 0.3 * lumps(x + 6, z + 3) * rim, z];
+  }, 40, 1.8);
+}
