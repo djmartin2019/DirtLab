@@ -6,6 +6,8 @@ export const FEEL = {
     reposeDeg: 34,     // steepest slope loose soil can hold, degrees
     slumpRate: 0.22,   // share of the excess moved per pair of columns, per pass
     waterDamp: 0.996,  // share of the water flow kept each tick
+    hoseRate: 1,       // m3/s out of a hose the player placed
+    drainRate: 3,      // m3/s a drain can take
   },
   firmDeg: 45,         // steepest slope loose soil can hold once tracks have pressed it, degrees
   // Metres per tick at the centre of the brush (dump: m3 per tick, per m2 of brush radius squared).
@@ -33,6 +35,8 @@ export const FEEL = {
   },
   // Conveyors. speed: m/s. rate: most soil it lifts, m3/s. hopper: m3 it holds under the grate before soil backs up.
   belt: { speed: 2, rate: 0.4, hopper: 5 },
+  // Metres. wide: radius of the patch a hose wets, and of a drain. plug: depth of soil on a drain that stops it.
+  hose: { wide: 1 }, drain: { wide: 1.1, plug: 0.25 },
   silo: { rate: 7 },   // m3/s through an open gate
   // Pieces a player can place, metres. steep: most a ramp or bridge may climb per metre. snap: how near ends must be to join.
   kit: { length: 14, rise: 3.5, span: 10, width: 4.6, steep: 0.33, snap: 2.5, beltLength: 16.5, beltRise: 7.6, beltSteep: 0.65, clearance: 4, capacity: 16 },
@@ -83,6 +87,9 @@ export const FEEL = {
       // slide, clear: how steep the floor is when soil starts to slide and when all of it has gone. slideRate: m3/s out of the back.
       hinge: { x: -2.3, y: 0.62 }, rim: 1.15, tilt: 0.95, raise: 0.5, lower: 0.7, slide: 0.35, clear: 0.7, slideRate: 3.5 },
   },
+  // Picking things up by hand. lift: metres a machine is held above the ground. follow: how fast it catches up, per second.
+  // rise, lower: m/s. room: metres round its middle that have to be free of posts.
+  hand: { lift: 2.6, follow: 9, rise: 9, lower: 4.5, room: 2 },
   // The machines' finish, 0 to 1. gloss: how polished the enamel is. chips: paint worn off the edges. sand: soil clinging on.
   toys: { gloss: 0.68, chips: 0.4, sand: 0.6 },
   // Loudness, 0 to 1. parkOnJob, workFromBench: what is left of each at the far end of the zoom.
@@ -127,6 +134,8 @@ export const RANGES = {
   reposeDeg: [15, 45, 1],
   slumpRate: [0.02, 0.45, 0.01],
   waterDamp: [0.95, 1, 0.001],
+  hoseRate: [0.1, 4, 0.1],
+  drainRate: [0.5, 10, 0.5],
   speed: [1, 6, 0.1],
   turnRate: [0.2, 2, 0.05],
   lock: [0.2, 0.8, 0.02],

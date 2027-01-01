@@ -1,6 +1,6 @@
 # Dirt lab
 
-A browser sandbox where the ground can be dug, moved and flooded. The long-term goal is a construction sim: machines, water, open world. Right now it is an experiment, so favour small steps that can be played.
+A browser sandbox where the ground can be dug, moved and flooded. The goal is a relaxed construction toy, with water works first. `ROADMAP.md` has the direction and the order of work. It is still an experiment, so favour small steps that can be played.
 
 ## The rule that matters most
 
@@ -8,7 +8,7 @@ Soil is conserved. Nothing creates or deletes it.
 
     ground + bucket + scoop + air + blade + bed + machines = starting total, within 1e-6 m3, on every tick
 
-Anything new that holds soil (a hopper, a wheelbarrow) becomes a term in that sum, in `soil()`, in the same change that adds it. Water follows the same rule. Only `water.pour()` adds water (springs call it), and it updates the expected total. One exception: `water.flow()` clamps cells that rounding leaves below zero (about 1e-18) and books the difference.
+Anything new that holds soil (a hopper, a wheelbarrow) becomes a term in that sum, in `soil()`, in the same change that adds it. Water follows the same rule. Only `water.pour()` adds water (springs and hoses call it) and only `water.drain()` removes it, and both update the expected total. One exception: `water.flow()` clamps cells that rounding leaves below zero (about 1e-18) and books the difference.
 
 Never fix a failing reconciliation by loosening the tolerance or by adjusting the starting total. Find where the volume went.
 
@@ -16,35 +16,35 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 
 - `sim.js`: `Sim`, the world. It runs the tick, keeps the books and saves. It extends `Ground` and owns the parts below. The rules for all of these: no DOM, no rendering, no wall-clock time, no `Math.random` (use `sim.rand()`). Anything a later tick depends on must be in the part's own `save()`.
   - `ground.js`: `Ground`, the soil layers. Sliding, packing, and `take()` and `place()`, the usual ways to remove and add soil. It does not know what is moving the soil.
-  - `water.js`: `Water` (`sim.water`). `depth`, flow, springs and `pour()`.
+  - `water.js`: `Water` (`sim.water`). `depth`, flow, springs, drains, `pour()` and `drain()`. A hose the player places is a spring with no `rate` of its own: it uses the `hoseRate` setting. `sim.tap(spring)` turns any spring on or off.
   - `blade.js`: `Blade` (`sim.blade`). Cutting, carrying and spilling.
   - `scoop.js`: `Scoop` (`sim.scoop`), the soil in the excavator's bucket.
   - `bed.js`: `Bed` (`sim.bed`), the soil in the dump truck's bed: where the bed is, what falls into it, how far it is tipped, what slides out, and how high a bucket must be to pass over the truck.
   - `plant.js`: `Conveyor` and `Silo`, the working parts of belt and silo pieces (`sim.machines`, `sim.silos`).
-- `vehicle.js`: `Vehicle`, a Rapier rigid body on two tracks, or on wheels if a machine overrides `contacts()`, `yaw()` and `pivot`. All driving is here: `step()`, walls, bumping into `others`, flipping. Same rules as `sim.js`, with its own `save()` and `load()`. Each machine extends it, puts its tool in `work()`, and overrides only the driving that differs. None has its own `step()`.
+- `vehicle.js`: `Vehicle`, a Rapier rigid body on two tracks, or on wheels if a machine overrides `contacts()`, `yaw()` and `pivot`. All driving is here: `step()`, walls, bumping into `others`, flipping, and being carried by hand (`dangle()`, while `aloft`). Same rules as `sim.js`, with its own `save()` and `load()`. Each machine extends it, puts its tool in `work()`, and overrides only the driving that differs. None has its own `step()`.
 - `truck.js`: `Truck`, the dump truck, on four wheels. It tells `sim.bed` where it is each tick. Holding `tip` raises the bed and letting go lowers it.
 - `vector.js`: vectors and rotations as Rapier gives them.
 - `dozer.js`: `Dozer`, which drives the blade. `excavator.js`: `Excavator`, which moves an arm and bucket. The soil they hold stays in the sim, in `sim.blade.load` and `sim.scoop.load`. `sim.bucket` is the Dig tool's, not the excavator's.
-- `scenarios.js`: the maps. Each entry has a name, a hint, a start for the dozer, one for the excavator (`digger`) and one for the `truck`, and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
-- `structures.js`: decks, posts, conveyor belts and silos as plain data, and the geometry to stand on them. A map lists its own. Each one is a separate piece, so that players can place them later.
-- `kit.js`: the pieces players can place, and the rules for where they fit and what they snap to. `plan()` returns the parts, `sim.build()` adds them under one group number and `sim.demolish()` takes that group away. Pieces that came with the map have no group and stay.
+- `scenarios.js`: the maps. Each entry has a name, a hint, a start for the dozer, one for the excavator (`digger`) and one for the `truck`, and a `build()` that returns a Sim. Same rules as `sim.js`. Maps are places to play. One may leave something to do lying about, but the game never asks for it, tracks it or says it is finished.
+- `structures.js`: decks, posts, conveyor belts, silos, hoses and drains as plain data, and the geometry to stand on them. A map lists its own. Each one is a separate piece, so that players can place them later.
+- `kit.js`: the pieces players can place, and the rules for where they fit and what they snap to. `plan()` returns the parts, `sim.build()` adds them under one group number and `sim.demolish()` takes that group away. `about()` tells what a placed piece is from its parts, and `sim.move()` puts it somewhere else with what is in it. Pieces that came with the map have no group and stay, except the Sandbox hose, which has one so that it can be taken away.
 - `camera.js`: where the camera may look from: over pit walls and silos, and never from underground. Also the path of a glide. No DOM.
 - `lens.js`: where the camera stands for each zoom and lens, and how blurred each depth is. No DOM. The blur shader repeats `blurAt()`.
 - `mix.js`: what there is to hear and how loud it is at each zoom. `Ears` only reads the sim and the machines. No DOM, no sound.
 - `lot.js`: how the lawn lies around a dirt lot. It meets the land at the edge of the map as it was built, and levels out. No DOM.
-- `hose.js`: where the garden hose that feeds a spring lies. No DOM.
+- `hose.js`: where the garden hose that feeds a spring lies. Every spring has one. One that has been dragged stays plugged in where it was (`from`). No DOM.
 - `feel.js`: every feel value and slider range. Plain data.
 - `src/`: the page. It reads simulation state and changes it only through methods (`dig`, `dump`, `water.pour`, `build`, `setTune`, `save`, `load`). It never writes to the arrays.
   - `main.js`: starts everything and runs the loop.
   - `input.js`: `Input`, the player's current tool, machine and map. Sends keys and buttons to them.
-  - `tools.js` and `build.js`: a class for each tool in the bar.
+  - `tools.js`, `build.js` and `move.js`: a class for each tool in the bar.
   - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
-  - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders), `prompt.js` (the button over a silo).
+  - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders), `prompt.js` (the button over a silo or the end of a hose).
   - `sound.js`: every sound, made from oscillators and noise. No recordings. `createDesk()` also takes an offline context, so levels can be measured without speakers.
   - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `grounds.js` (the lawn and everything else around the land), `sandbox.js` (the timber frame), `park.js` (the trees and playground), `dozer.js`, `excavator.js` and `truck.js` for the machine models, `parts.js` for what they share (toy materials, rounded parts, rams, tracks, and `createStand()`, the only code that puts a model where its machine is), `heap.js` for the soil they carry, `dust.js` for dust, exhaust, loose crumbs and water drops, `playthings.js` for the spade, bucket, watering can, hose and left-behind toys, `structures.js`, `gems.js`.
   - To add a machine: a class that extends `Vehicle`, a driver, a model in `MODELS` in `view.js` that stands on `createStand()` (and a line in `models.test.js`), a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`, a voice in `sound.js` and a `stack()` on its model for the exhaust. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`, `hose.test.js`, `lot.test.js`, `truck.test.js`, `bed.test.js`, `tip.test.js`, `heavy.test.js`, `pointer.test.js`, `models.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`, `hose.test.js`, `lot.test.js`, `truck.test.js`, `bed.test.js`, `tip.test.js`, `heavy.test.js`, `pointer.test.js`, `models.test.js`, `tap.test.js`, `move.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -103,6 +103,11 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - The cab does not hit low decks, only the lower hull does. Give decks at least 3 m of clearance, or close them in with `solid`.
 - Placed pieces turn in quarter turns, because grates and silos line up with the grid. They keep the height they were built at: digging under one does not move it.
 - A silo is filled only by a belt that ends over it. Its soil is in `sim.silos`, counted under `machines`. An open gate drops it as parcels and shuts itself when empty. Each silo opens on its own: `sim.gate(silo)`.
+- A drain takes water off the map for good. It sinks when the ground under it is dug away, and 0.25 m of soil on it (`FEEL.drain.plug`) stops it. Sand that slides onto it counts.
+- A machine in the player's hand passes through silos and conveyors, and nothing pushes it. Let go, it goes down on the nearest place where it fits, on top of a deck if there is one. It keeps its load, except that a dozer leaves its pile.
+- Only pieces a player placed can be moved, and any hose.
+- Machines drive over hoses and drains as if they were not there.
+- A hose left running after the player stops is not saved as it runs: the map opens again as it was last saved.
 - A conveyor's hopper sits under level ground: soil on the grate goes into `sim.machines` and comes out of the far end as falling parcels. It runs all the time, and stops only when soil piles up to its end or the silo there is full. A full hopper lets soil back up on the grate. Water ignores it.
 - Past 45 degrees of tilt the dozer gets a push back toward level. That is a game assist, not physics.
 - The dozer ignores water, and loose soil does not slow it. Only the blade and tracks move soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.

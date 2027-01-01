@@ -58,6 +58,8 @@ export class Excavator extends Vehicle {
   // Furthest reach with the tip at a height.
   span(y) { const { boom, stick, foot, wrist } = this.tune, l = boom + stick - 0.05, dy = y + wrist - foot.y; return foot.x + Math.sqrt(Math.max(0, l * l - dy * dy)); }
 
+  // The arm stays as it is, with whatever is in the bucket.
+  lifted() { this.aim = null; this.job = 'rest'; this.spot = null; }
   // aim: { x, z } the player points at, or null. dig: held down.
   work({ aim = null, dig = false }) {
     this.decide(aim, dig);

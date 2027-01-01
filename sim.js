@@ -38,6 +38,7 @@ export class Sim extends Ground {
     if (name === 'slumpRate') this.slumpRate = value;
     if (name === 'reposeDeg') this.looseTan = Math.tan(value * Math.PI / 180);
     if (name === 'waterDamp') this.water.damp = value;
+    if (name === 'hoseRate' || name === 'drainRate') this.water[name] = value;
     this.awake = true; // resting soil may no longer be stable
   }
   rand() { // seeded, so runs are repeatable
@@ -67,14 +68,18 @@ export class Sim extends Ground {
 
   // ---------- structures and machinery
   plant() { return [...this.machines, ...this.silos]; }
-  // The working parts, empty, for the belts and silos in a list, in the same order.
+  // The working parts, empty, for the pieces in a list, in the same order.
   equip(pieces) {
     this.machines = [...this.machines, ...pieces.filter(p => p.kind === 'belt').map(p => new Conveyor(this, p))];
     this.silos = [...this.silos, ...pieces.filter(p => p.kind === 'silo').map(p => new Silo(this, p))];
+    for (const { kind, x, y, z, r, off, group } of pieces) {
+      if (kind === 'hose') this.water.springs.push({ x, z, r, left: Infinity, off, group });
+      if (kind === 'drain') this.water.drains.push({ x, y, z, r, group });
+    }
   }
   // Replace the structures. Call it on a new Sim, while its machines are empty.
   install(structures) {
-    this.structures = structures; this.machines = []; this.silos = [];
+    this.structures = structures; this.machines = []; this.silos = []; this.water.springs = []; this.water.drains = [];
     this.equip(structures);
   }
   // Add a placed piece's parts while running. They share a group number, so that demolish() can find them.
@@ -89,9 +94,22 @@ export class Sim extends Ground {
     for (const m of this.plant()) if (m.piece.group === group) m.scatter();
     this.structures = this.structures.filter(p => p.group !== group);
     this.machines = this.machines.filter(m => m.piece.group !== group); this.silos = this.silos.filter(o => o.piece.group !== group);
+    for (const list of ['springs', 'drains']) this.water[list] = this.water[list].filter(p => p.group !== group);
+  }
+  // Put a placed piece somewhere else, as the parts plan() gives for it there. It keeps what is in it. Soil on a conveyor goes back to its hopper.
+  move(group, pieces) {
+    const parts = pieces.map(p => ({ ...p, group })), now = kind => parts.find(p => p.kind === kind);
+    const swap = (list, kind, make) => list.map(m => m.piece.group === group ? make(now(kind), m) : m);
+    this.machines = swap(this.machines, 'belt', (p, m) => Object.assign(new Conveyor(this, p), { held: m.volume() }));
+    this.silos = swap(this.silos, 'silo', (p, m) => Object.assign(new Silo(this, p), { held: m.held, open: m.open }));
+    for (const [list, kind] of [['springs', 'hose'], ['drains', 'drain']]) for (const p of this.water[list]) if (p.group === group) this.water.move(p, now(kind).x, now(kind).z, now(kind).y);
+    const at = this.structures.findIndex(p => p.group === group), rest = this.structures.filter(p => p.group !== group);
+    this.structures = [...rest.slice(0, at), ...parts, ...rest.slice(at)]; // in the same order as its working parts
   }
   // Open or shut one silo of this.silos.
   gate(silo, open = !silo.open) { silo.gate(open); }
+  // Turn a hose on or off: one of water.springs.
+  tap(spring, on = !!spring.off) { spring.off = !on; }
 
   // ---------- the Dig and Dump tools
   dig(x, z, r, depth) {

@@ -8,6 +8,7 @@ export class Tool {
   static holds = true;       // holding the button uses it, instead of turning the camera
   static prop = null;        // the plaything that does it, see playthings.js
   static loads = false;      // it can drop soil in the truck, so the truck can be pointed at
+  static taps = true;        // tapping a silo or a hose shows its button, instead of using the tool there
   static bar = null;         // id of the row of controls it needs, if any
   constructor(input) {
     this.input = input;
@@ -27,6 +28,8 @@ export class Tool {
   get works() { return true; } // whether holding does anything now
   hint() { return ''; }
   chosen() { say(this.hint()); }
+  left() {}                  // another tool was chosen
+  takes(x, y) { return true; } // whether a press at a place on the page is for it, and not for the camera
   act() {}                   // once per simulation tick, before the step
   released() {}              // the hold just ended
   planned() { return null; } // pieces to preview: see view.draw()

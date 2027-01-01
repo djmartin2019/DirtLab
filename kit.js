@@ -3,13 +3,16 @@
 // turn 0 points along +x, 1 along +z, 2 along -x and 3 along -z.
 import { FEEL } from './feel.js';
 import { N, C } from './sim.js';
-import { deck, post, belt, silo, inSilo, deckAt } from './structures.js';
+import { deck, post, belt, silo, hose, drain, inSilo, deckAt } from './structures.js';
 
+// round: turning it makes no difference.
 export const KIT = {
   ramp: { name: 'Ramp', hint: 'Ramp: climbs the way it points. Its top end snaps to a bridge.' },
   bridge: { name: 'Bridge', hint: 'Bridge: rests on both banks of a gap, or stands on posts. Snaps to ramps and bridges.' },
   belt: { name: 'Conveyor', hint: 'Conveyor: put the grate on level ground. The far end snaps to a silo or another grate.' },
   silo: { name: 'Silo', hint: 'Silo: put it by the high end of a conveyor. You can drive under it.' },
+  hose: { name: 'Hose', round: true, hint: 'Hose: water runs until you turn it off. Point at its end for the tap.' },
+  drain: { name: 'Drain', round: true, hint: 'Drain: takes the water that reaches it. Heap dirt on it to plug it.' },
 };
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]], EDGE = 0.75, W = (N - 1) * C;
 
@@ -113,25 +116,38 @@ function planSilo(sim, x, z, dir, structures) {
   return { pieces: [silo(x, z, l, w, bottom, floor, top, capacity), ...feet], error };
 }
 
+const planHose = (sim, x, z) => ({ pieces: [hose(x, z, FEEL.hose.wide)], error: '' });
+const planDrain = (sim, x, z) => ({ pieces: [drain(x, sim.heightAt(x, z), z, FEEL.drain.wide)], error: '' });
+
 // The parts for a piece at a spot, as { pieces, error }. error says why it does not fit, or is ''.
 // machines: the pose of one, or a list, so that nothing solid is built on top of them.
-export function plan(sim, id, x, z, turn, machines) {
-  const dir = DIRS[turn], grid = v => Math.round(v * 2) / 2, all = sim.structures; x = grid(x); z = grid(z);
+// group: the piece that is being moved, if it is not a new one. It does not get in its own way.
+export function plan(sim, id, x, z, turn, machines, group = null) {
+  const dir = DIRS[turn], fine = KIT[id].round ? 4 : 2, grid = v => Math.round(v * fine) / fine, all = group ? sim.structures.filter(p => p.group !== group) : sim.structures; x = grid(x); z = grid(z);
   const made = id === 'ramp' ? planRamp(sim, x, z, dir, joints(all)) : id === 'bridge' ? planBridge(sim, x, z, dir, joints(all))
-    : id === 'belt' ? planBelt(sim, x, z, dir, all) : planSilo(sim, x, z, dir, all);
+    : id === 'belt' ? planBelt(sim, x, z, dir, all) : id === 'silo' ? planSilo(sim, x, z, dir, all) : id === 'hose' ? planHose(sim, x, z) : planDrain(sim, x, z);
   if (made.pieces.some(p => outline(p).some(([a, b]) => a < EDGE || b < EDGE || a > W - EDGE || b > W - EDGE))) made.error = 'That is off the edge of the map.';
   else if ([machines].flat().some(m => made.pieces.some(p => hits(p, m)))) made.error ||= 'A machine is in the way.';
   return made;
 }
+// What a placed piece is, from its parts: { id, x, z, turn }, which plan() would take to build it again there.
+export function about(parts) {
+  const main = parts.find(p => p.kind !== 'post'), { kind } = main, line = kind === 'belt' ? main.spans[0] : main;
+  const turn = kind === 'silo' ? (main.l > main.w ? 0 : 1) : main.r ? 0 : DIRS.findIndex(([x, z]) => x * line.cos + z * line.sin > 0.9);
+  const mid = kind === 'deck' ? { x: (main.from[0] + main.to[0]) / 2, z: (main.from[2] + main.to[2]) / 2 } : kind === 'belt' ? main.grate : main;
+  return { id: kind === 'deck' ? (main.solid ? 'ramp' : 'bridge') : kind, x: mid.x, z: mid.z, turn };
+}
 // Corners of a piece seen from above.
 function outline(p) {
   if (p.kind === 'post') return [[p.x, p.z]];
+  if (p.r) return [-1, 1].flatMap(a => [-1, 1].map(b => [p.x + a * p.r, p.z + b * p.r])); // a hose or a drain
   if (p.kind === 'silo') return [-1, 1].flatMap(a => [-1, 1].map(b => [p.x + a * p.l / 2, p.z + b * p.w / 2]));
   if (p.kind === 'belt') return [...p.spans.flatMap(outline), ...[-1, 1].flatMap(a => [-1, 1].map(b => [p.grate.x + a * p.grate.l / 2, p.grate.z + b * p.grate.w / 2]))];
   return [p.from, p.to].flatMap(e => [-1, 1].map(s => [e[0] - p.sin * s * p.width / 2, e[2] + p.cos * s * p.width / 2]));
 }
 const REACH = 2; // metres round a machine's centre that must stay clear
 function hits(p, d) {
+  if (p.r) return false; // machines drive over hoses and drains
   if (p.kind === 'post') return Math.hypot(p.x - d.x, p.z - d.z) < REACH && p.bottom < d.y + 2 && p.top > d.y - 1;
   if (p.kind === 'silo') return false; // it drives under these. Their legs are posts
   if (p.kind === 'belt') return p.spans.some(s => hits(s, d));

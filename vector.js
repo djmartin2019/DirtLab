@@ -6,3 +6,12 @@ export const rotate = (q, v) => {
   return { x: v.x + 2 * (q.w * t.x + u.x), y: v.y + 2 * (q.w * t.y + u.y), z: v.z + 2 * (q.w * t.z + u.z) };
 };
 export const undo = q => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
+// Where a line enters a box, in metres along it, or null if it misses. e, d: start and direction, one metre long. box: [lowest, highest] for x, y and z.
+export function intoBox(e, d, box) {
+  let t = 0, out = Infinity;
+  for (const [k, [lo, hi]] of Object.entries(box)) {
+    if (d[k] === 0) { if (e[k] < lo || e[k] > hi) return null; continue; }
+    const a = (lo - e[k]) / d[k], b = (hi - e[k]) / d[k]; t = Math.max(t, Math.min(a, b)); out = Math.min(out, Math.max(a, b));
+  }
+  return t <= out ? t : null;
+}

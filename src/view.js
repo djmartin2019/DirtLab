@@ -172,6 +172,13 @@ export function createView(canvas, sim, machines) {
     aim(clientX, clientY); const hit = bed && sim.bed.hit(camera.position, ray), land = ground(hit ? hit.t : camera.far);
     return hit && !land ? { ...(sim.bed.mouth(hit.x, hit.z) ?? { x: sim.bed.at.x, z: sim.bed.at.z }), bed: true } : land;
   }
+  // The name of the machine at a place on the page, or null. Hills hide them.
+  function machineAt(clientX, clientY) {
+    aim(clientX, clientY); let best = null, near = Infinity;
+    for (const id in machines) { const t = machines[id].hit(camera.position, ray); if (t !== null && t < near) { near = t; best = id; } }
+    return best && !ground(near) ? best : null;
+  }
+  const grabbing = cursor => { if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor; };
   // The silo piece at a place on the page, or null. Hills hide them.
   function siloAt(clientX, clientY) {
     if (!sim.silos.length) return null;
@@ -180,6 +187,18 @@ export function createView(canvas, sim, machines) {
     return hit && !ground(hit.t) ? hit.silo : null;
   }
   const mark = new THREE.Vector3();
+  const hoseEnd = spring => hoses.end(spring) ?? { x: spring.x, y: sim.heightAt(spring.x, spring.z), z: spring.z };
+  // The spring whose hose ends at a place on the page, or null. Hills hide them.
+  function hoseAt(clientX, clientY) {
+    const b = canvas.getBoundingClientRect(), eye = camera.position; let best = null, near = Infinity;
+    for (const spring of sim.water.springs) {
+      const e = hoseEnd(spring), p = toScreen(e.x, e.y, e.z), q = toScreen(e.x, e.y + 1, e.z), off = Math.hypot(p.x - clientX + b.left, p.y - clientY + b.top);
+      if (off < near && off < Math.max(20, 1.6 * Math.abs(p.y - q.y))) { near = off; best = { spring, e }; }
+    }
+    if (!best) return null;
+    ray.set(best.e.x, best.e.y + 0.5, best.e.z).sub(eye); const far = ray.length(); ray.normalize();
+    return ground(far - 1) ? null : best.spring;
+  }
   function toScreen(x, y, z) { mark.set(x, y, z).project(camera); return { x: (mark.x + 1) / 2 * canvas.clientWidth, y: (1 - mark.y) / 2 * canvas.clientHeight }; }
 
   // Raise dust, smoke and crumbs for what has just happened. heard: from Ears in mix.js.
@@ -194,9 +213,9 @@ export function createView(canvas, sim, machines) {
     if (cursor && !cursor.bed) cur.value.set(cursor.x, cursor.z, radius); else cur.value.set(0, 0, 0);
     px.value = canvas.height * 0.34 * closer;
     upload(); placeSoil(); for (const m of Object.values(models)) m.place(); structures.place(sim); gems.place(sim); hoses.place();
-    ghost.show(planned?.pieces, planned?.ok ? 0x5dff8a : 0xff4a3a);
+    ghost.show(planned?.pieces, planned?.ok ? 0x5dff8a : 0xff4a3a, sim);
     photo.render(depthOf(sharp, camera.position, camera.getWorldDirection(ray)), cam.dist);
   }
 
-  return { cam, photo: photo.settings, air: dust.settings, stir, hold, across, renderer, dress, look, pick, siloAt, toScreen, draw, follow };
+  return { cam, photo: photo.settings, air: dust.settings, stir, hold, across, renderer, dress, look, pick, machineAt, grabbing, siloAt, hoseAt, hoseEnd, toScreen, draw, follow };
 }

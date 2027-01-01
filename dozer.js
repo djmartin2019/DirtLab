@@ -28,6 +28,7 @@ export class Dozer extends Vehicle {
     this.moveBlade(0);
   }
   get spec() { return FEEL.blades[this.bladeId]; }
+  lifted() { this.sim.blade.lift(); this.lift = this.tune.bladeUp; }
   swing() { if (this.spec.angle) this.side = -this.side; }
 
   // Soil on the blade pushes back in proportion to its volume.
