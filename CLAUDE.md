@@ -28,6 +28,7 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 - `camera.js`: where the camera may look from: over pit walls and silos, and never from underground. Also the path of a glide. No DOM.
 - `lens.js`: where the camera stands for each zoom and lens, and how blurred each depth is. No DOM. The blur shader repeats `blurAt()`.
 - `mix.js`: what there is to hear and how loud it is at each zoom. `Ears` only reads the sim and the machines. No DOM, no sound.
+- `hose.js`: where the garden hose that feeds a spring lies. No DOM.
 - `feel.js`: every feel value and slider range. Plain data.
 - `src/`: the page. It reads simulation state and changes it only through methods (`dig`, `dump`, `water.pour`, `build`, `setTune`, `save`, `load`). It never writes to the arrays.
   - `main.js`: starts everything and runs the loop.
@@ -36,10 +37,10 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
   - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders), `prompt.js` (the button over a silo).
   - `sound.js`: every sound, made from oscillators and noise. No recordings. `createDesk()` also takes an offline context, so levels can be measured without speakers.
-  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `sandbox.js` (the boards, lawn and toys around the Sandbox map), `park.js` (the trees and playground beyond it), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share (toy materials, rounded parts, rams and tracks), `heap.js` for the soil they carry, `dust.js` for dust, exhaust and loose crumbs, `structures.js`, `gems.js`.
+  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `sandbox.js` (the boards, lawn and toys around the Sandbox map), `park.js` (the trees and playground beyond it), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share (toy materials, rounded parts, rams and tracks), `heap.js` for the soil they carry, `dust.js` for dust, exhaust, loose crumbs and water drops, `playthings.js` for the spade, bucket, watering can, hose and left-behind toys, `structures.js`, `gems.js`.
   - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`, a voice in `sound.js` and a `stack()` on its model for the exhaust. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`, `hose.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -68,7 +69,7 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - `ground` is a cache of rock + packed + loose. Update it with any layer you change.
 - Clay is part of packed soil: `clay` says how much of `packed`, from the bottom, is clay nobody has dug. Take packed soil with `take()`, which keeps that true. It digs slower with the dig tool. Once dug it is ordinary loose soil. `seam` is the clay's original top, used only to draw bands on cut walls.
 - On a map with `standing` set (Big Dig), firm soil holds at any steepness, so cut walls and ramps do not collapse. Loose soil still slides.
-- Diamonds (`gems`) are fixed in the rock. Soil only covers or uncovers them.
+- Marbles (`gems`, drawn by `gems.js`) are fixed in the rock. Soil only covers or uncovers them.
 - Ground more than 1.6 m above a point on the dozer (`FEEL.blade.bank`) is a wall: it pushes back sideways and gives no grip. On `standing` maps the blade stops at a firm bank that tall instead of cutting it.
 - Loose soil slides above 34 degrees by default. Packed soil crumbles into loose above about 65 degrees.
 - Water uses virtual pipes: flux between neighbours follows the difference in surface height, limited to what the cell holds.
@@ -83,7 +84,8 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 
 ## Known simplifications
 
-- Dust, exhaust and the crumbs that tumble off a blade or bucket are only drawn. They are not soil and not in the books. Falling soil (`sim.parcels`) is, and each parcel is drawn as a handful of crumbs.
+- The spade, bucket and watering can only show what the Dig, Dump and Water tools are doing. Machines drive through them, the hose and the left-behind toys.
+- Dust, exhaust, drops and the crumbs that tumble off a blade or bucket are only drawn. They are not soil and not in the books. Falling soil (`sim.parcels`) is, and each parcel is drawn as a handful of crumbs.
 - It is a heightmap, so there are no tunnels or overhangs. That was a deliberate trade.
 - Digging does not make soil swell. Real soil gains roughly 10 to 40% in volume when loosened. If this is added, reconcile mass, not volume.
 - Soil on the blade is a number, not a shape. The blade does not hold back water.
@@ -95,7 +97,7 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - A conveyor's hopper sits under level ground: soil on the grate goes into `sim.machines` and comes out of the far end as falling parcels. It runs all the time, and stops only when soil piles up to its end or the silo there is full. A full hopper lets soil back up on the grate. Water ignores it.
 - Past 45 degrees of tilt the dozer gets a push back toward level. That is a game assist, not physics.
 - The dozer ignores water, and loose soil does not slow it. Only the blade and tracks move soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.
-- The blade cuts clay as easily as dirt. The dozer drives through diamonds, and nothing can pick them up yet.
+- The blade cuts clay as easily as dirt. The dozer drives through marbles, and nothing can pick them up yet.
 - The excavator's arm passes through machines and structures. Digging and carrying put no force on it, so it never tips from a load.
 - In the Sandbox, soil piled against the border can stand higher than the boards, as if against glass.
 - Machines are round when they bump into each other. The blade is not included.

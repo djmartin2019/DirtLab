@@ -4,7 +4,7 @@ import { N, C } from '../sim.js';
 import { FEEL } from '../feel.js';
 import { puffVertex, puffFragment, crumbVertex, soilFragment } from './shaders.js';
 
-const PUFFS = 700, CRUMBS = 500, DUST = 0, SMOKE = 1;
+const PUFFS = 700, CRUMBS = 500, DROPS = 700, DUST = 0, SMOKE = 1;
 const any = (a, b) => a + Math.random() * (b - a);
 
 // A fixed number of points, the oldest replaced first. look: size, strength and kind of each.
@@ -33,6 +33,7 @@ export function createDust(scene, sim, uniforms) {
   const make = (vertexShader, fragmentShader, more) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms, ...more });
   const puffs = cloud(scene, PUFFS, make(puffVertex, puffFragment, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), 6);
   const crumbs = cloud(scene, CRUMBS, make(crumbVertex, soilFragment), 2);
+  const drops = cloud(scene, DROPS, make(crumbVertex, soilFragment), 2);
   const settings = { ...FEEL.air }, { wind } = settings, owed = {}; let digging = 0;
   // How many to make this frame, for a number per second. Keeps the fractions, so that slow ones still come.
   const due = (name, perSecond, seconds) => { owed[name] = (owed[name] ?? 0) + perSecond * seconds; const n = Math.floor(owed[name]); owed[name] -= n; return Math.min(n, 12); };
@@ -44,8 +45,8 @@ export function createDust(scene, sim, uniforms) {
   const puff = (x, y, z, size, strength, life, rise, kind = DUST) => puffs.add({ x, y, z, size, strength, life, kind, vx: wind.x * any(0.5, 1.5), vy: rise, vz: wind.z * any(0.5, 1.5) });
   const crumb = (x, y, z, vx, vy, vz) => crumbs.add({ x, y, z, vx, vy, vz, size: any(0.05, 0.13), life: any(1, 1.8), rest: false });
 
-  // heard: from Ears. stacks: where each machine's exhaust comes out.
-  function step(seconds, heard, { dozer, excavator }, stacks) {
+  // heard: from Ears. stacks: where each machine's exhaust comes out. jets: where water does, see playthings.js.
+  function step(seconds, heard, { dozer, excavator }, stacks, jets) {
     const { dust, exhaust, crumbs: loose } = settings;
     for (const p of heard.landed) {
       const d = dry(p.x, p.z), n = due('land', p.vol * 16 * dust * d, 1);
@@ -75,6 +76,15 @@ export function createDust(scene, sim, uniforms) {
         crumb(p.x + cos * u - sin * v, p.y + any(0.5, 0.95), p.z + sin * u + cos * v, any(-0.3, 0.3), 0, any(-0.3, 0.3));
       }
     }
+    for (const [i, j] of jets.entries()) for (let n = due('jet' + i, j.rate, seconds); n > 0; n--) {
+      const a = any(0, 6.2832), r = Math.sqrt(Math.random()) * j.wide;
+      drops.add({ x: j.x + Math.cos(a) * r * 0.4, y: j.y + any(-0.1, 0.1), z: j.z + Math.sin(a) * r * 0.4, vx: j.vx + Math.cos(a) * r * 0.7, vy: j.vy, vz: j.vz + Math.sin(a) * r * 0.7, size: any(0.07, 0.15), life: 3, kind: 1 });
+    }
+    drops.step(seconds, p => {
+      p.vy -= 9.81 * seconds; p.x += p.vx * seconds; p.y += p.vy * seconds; p.z += p.vz * seconds;
+      if (p.y < sim.heightAt(p.x, p.z)) p.left = 0;
+      return [p.size, 1];
+    });
     puffs.step(seconds, p => {
       const age = 1 - p.left / p.life; p.x += p.vx * seconds; p.y += p.vy * seconds; p.z += p.vz * seconds; p.vy *= Math.exp(-seconds * 0.9);
       return [p.size * (1 + age * (p.kind === SMOKE ? 4 : 1.8)), p.strength * Math.min(1, age * 8) * (1 - age) ** 1.3];
@@ -88,5 +98,5 @@ export function createDust(scene, sim, uniforms) {
       return [p.size * (p.rest ? Math.min(1, p.left / 0.3) : 1), 1];
     });
   }
-  return { step, settings, clear() { puffs.clear(); crumbs.clear(); } };
+  return { step, settings, clear() { puffs.clear(); crumbs.clear(); drops.clear(); } };
 }

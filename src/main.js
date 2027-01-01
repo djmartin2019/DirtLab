@@ -40,7 +40,7 @@ async function start() {
     input.steerCamera(seconds); view.look(seconds, input.rig.following, input.subject); input.prompt.update(performance.now());
     while (debt >= DT) { input.tick(now); sim.step(); debt -= DT; }
     const { tool } = input, heard = ears.listen(seconds);
-    view.stir(seconds, heard); sound.update(heard, view.cam.dist, around());
+    view.hold(seconds, tool.hand); view.stir(seconds, heard); sound.update(heard, view.cam.dist, around());
     view.draw(tool.cursor, tool.radius, tool.planned());
     if (frame++ % 6 === 0) { hud.update(); input.keeper.tick(now); }
     requestAnimationFrame(loop);

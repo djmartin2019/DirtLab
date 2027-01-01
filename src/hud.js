@@ -38,8 +38,8 @@ export class Hud {
   }
   watchGround() {
     const { sim, input } = this, { gems } = sim, found = sim.uncovered();
-    if (this.begins('diamond', found > 0)) this.tell('Diamonds! There are more down here.');
-    if (this.begins('diamonds', found > 0 && found === gems.length)) this.tell('That is every diamond. What a hole!');
+    if (this.begins('marble', found > 0)) this.tell('Marbles! Somebody lost these. There are more down here.');
+    if (this.begins('marbles', found > 0 && found === gems.length)) this.tell('That is every marble. What a hole!');
     const flooded = this.was.flooded || input.map.id === 'yard' && sim.water.depth[Math.round(PIT.z / C) * N + Math.round(PIT.x / C)] > 0.15;
     if (this.begins('flooded', flooded)) this.tell('The pit is filling. Now dump soil in the ditch to dam it.'); // only the first time
   }

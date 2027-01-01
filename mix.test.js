@@ -48,6 +48,11 @@ test('soil: landings are reported where they happen, and add up to what fell', (
   run(w, 3, { each: h => { for (const l of h.landed) { fell += l.vol; assert.ok(Math.hypot(l.x - 30, l.z - 20) < 1.5); } loud = Math.max(loud, h.soil); } });
   assert.ok(Math.abs(fell - 2) < 1e-9, `${fell} m3`); assert.ok(loud > 0.15); assert.ok(run(w, 8).soil < 0.05, 'then quiet');
 });
+test('soil: digging by hand is heard, and stops when it stops', () => {
+  const w = start(); let loud = 0;
+  for (let i = 0; i < 40; i++) { w.s.dig(40, 20, 1.8, 0.05); loud = Math.max(loud, run(w, DT).soil); }
+  assert.ok(loud > 0.1, `${loud}`); assert.ok(run(w, 8).soil < 0.05);
+});
 test('water: silent when still or absent, heard when it runs', () => {
   const w = start(); assert.strictEqual(run(w, 0.5).water, 0);
   let loud = 0; for (let i = 0; i < 60; i++) { w.s.water.pour(40, 20, 2, 0.02); w.s.step(); loud = Math.max(loud, w.ears.listen(DT).water); }

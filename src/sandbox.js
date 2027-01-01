@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { N, C } from '../sim.js';
 import { createPark, shadePark } from './park.js';
+import { leftBehind } from './playthings.js';
 import { lawnVertex, lawnFragment } from './shaders.js';
 
 const W = (N - 1) * C, THICK = 1.3, REACH = 1700; // REACH: how far out the lawn is drawn
@@ -29,7 +30,7 @@ export function createSandbox(scene, light, renderer) {
   const group = new THREE.Group(); group.visible = false; scene.add(group);
   const mesh = (geometry, material, parent = group) => { const m = new THREE.Mesh(geometry, material); m.renderOrder = 2; m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
   const lawnHeight = { value: 0 }, shade = { value: null };
-  let built = null;
+  let built = null, lying = {}; // lying: the hand tools, where somebody dropped them
 
   function frame({ lawn, top }) {
     const map = timber(), tall = (top - lawn + 0.6) / 2;
@@ -76,26 +77,13 @@ export function createSandbox(scene, light, renderer) {
     tufts.receiveShadow = true; tufts.frustumCulled = false; tufts.renderOrder = 2; group.add(tufts);
   }
 
-  // A bucket on its side and a spade, where somebody dropped them.
-  function toys(lawn) {
-    const red = new THREE.MeshPhongMaterial({ color: 0xd8372a, shininess: 50, specular: 0x554444, side: THREE.DoubleSide }), blue = new THREE.MeshPhongMaterial({ color: 0x2b74c9, shininess: 50, specular: 0x445566 }), white = new THREE.MeshPhongMaterial({ color: 0xf2eee2, shininess: 40 });
-    const bucket = new THREE.Group(); group.add(bucket);
-    mesh(new THREE.LatheGeometry([[0, 0], [1.75, 0], [1.85, 0.15], [2.5, 4.6], [2.8, 4.65], [2.8, 5], [2.45, 5], [1.65, 0.3], [0, 0.3]].map(p => new THREE.Vector2(...p)), 40), red, bucket);
-    mesh(new THREE.TorusGeometry(2.7, 0.14, 8, 40, Math.PI).rotateX(-0.5).translate(0, 4.8, 0), white, bucket);
-    bucket.position.set(17, lawn + 2.6, -9); bucket.rotation.set(0.35, 0.6, 1.45);
-    const spade = new THREE.Group(), s = new THREE.Shape(); group.add(spade);
-    s.moveTo(-1.3, 0); s.lineTo(1.3, 0); s.lineTo(1.25, -2.4); s.quadraticCurveTo(0, -4.4, -1.25, -2.4); s.closePath();
-    mesh(new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 2 }), blue, spade);
-    mesh(new THREE.CylinderGeometry(0.34, 0.34, 5, 14).translate(0, 2.3, 0.1), blue, spade);
-    mesh(new THREE.TorusGeometry(0.85, 0.28, 10, 24).translate(0, 5.5, 0.1), blue, spade);
-    spade.position.set(28, lawn + 0.9, -6.5); spade.rotation.set(-1.45, 0, 1.9);
-  }
-
   // Show the park for a map with a box, or hide it. sun: toward it. Returns whether it is showing.
   function show(box, sun) {
     group.visible = !!box;
-    if (box && !built) { built = box; lawnHeight.value = box.lawn; frame(box); grass(box.lawn); toys(box.lawn); const park = createPark(box.lawn); group.add(park); shade.value = shadePark(renderer, park, box.lawn, sun); }
+    if (box && !built) { built = box; lawnHeight.value = box.lawn; frame(box); grass(box.lawn); lying = leftBehind(group, box, W); const park = createPark(box.lawn); group.add(park); shade.value = shadePark(renderer, park, box.lawn, sun); }
     return !!box;
   }
-  return { show };
+  // The tool in use is not in the grass. prop: 'spade', 'bucket', 'can' or nothing.
+  function taken(prop) { for (const id in lying) lying[id].visible = id !== prop; }
+  return { show, taken };
 }

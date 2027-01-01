@@ -8,6 +8,7 @@ import { createExcavator } from './excavator.js';
 import { createGems } from './gems.js';
 import { createSandbox } from './sandbox.js';
 import { soilColor, surroundings } from './parts.js';
+import { createHand, createHoses } from './playthings.js';
 import { createDust } from './dust.js';
 import { createPhoto } from './photo.js';
 import { siloOnRay } from '../structures.js';
@@ -93,6 +94,7 @@ export function createView(canvas, sim, machines) {
   const gems = createGems(scene);
   const models = Object.fromEntries(Object.entries(machines).map(([id, m]) => [id, MODELS[id](scene, sim, m, light)])), dust = createDust(scene, sim, { px, ...light }), structures = createStructures(scene), park = createSandbox(scene, light, renderer), ghost = createStructures(scene, true);
 
+  const hand = createHand(scene), hoses = createHoses(scene, sim);
   let box = null; // the sandbox the land is in, if it is in one
   function dress(map) { box = map.box; dust.clear(); photo.setting(box); soilColor(!!box); park.show(box, photo.warmSun); } // what is around the land
 
@@ -176,17 +178,19 @@ export function createView(canvas, sim, machines) {
   function toScreen(x, y, z) { mark.set(x, y, z).project(camera); return { x: (mark.x + 1) / 2 * canvas.clientWidth, y: (1 - mark.y) / 2 * canvas.clientHeight }; }
 
   // Raise dust, smoke and crumbs for what has just happened. heard: from Ears in mix.js.
-  function stir(seconds, heard) { dust.step(seconds, heard, machines, Object.fromEntries(Object.entries(models).map(([id, m]) => [id, m.stack()]))); }
+  function stir(seconds, heard) { dust.step(seconds, heard, machines, Object.fromEntries(Object.entries(models).map(([id, m]) => [id, m.stack()])), [hand.jet(), ...hoses.jets()].filter(Boolean)); }
+  // Show a tool in the player's hand, or none: see Tool.hand in tools.js.
+  function hold(seconds, held) { hand.place(seconds, held, held && sim.heightAt(held.x, held.z), cam.yaw); park.taken(held?.prop); }
   // How far across the picture something is: -1 left, 1 right.
   function across({ x, y, z }) { mark.set(x, y, z).project(camera); return Math.max(-1, Math.min(1, mark.x)); }
 
   function draw(cursor, radius, planned) { // planned: { pieces, ok } to preview, or null
     if (cursor) cur.value.set(cursor.x, cursor.z, radius); else cur.value.set(0, 0, 0);
     px.value = canvas.height * 0.34 * closer;
-    upload(); placeSoil(); for (const m of Object.values(models)) m.place(); structures.place(sim); gems.place(sim);
+    upload(); placeSoil(); for (const m of Object.values(models)) m.place(); structures.place(sim); gems.place(sim); hoses.place();
     ghost.show(planned?.pieces, planned?.ok ? 0x5dff8a : 0xff4a3a);
     photo.render(depthOf(sharp, camera.position, camera.getWorldDirection(ray)), cam.dist);
   }
 
-  return { cam, photo: photo.settings, air: dust.settings, stir, across, renderer, dress, look, pick, siloAt, toScreen, draw, follow };
+  return { cam, photo: photo.settings, air: dust.settings, stir, hold, across, renderer, dress, look, pick, siloAt, toScreen, draw, follow };
 }

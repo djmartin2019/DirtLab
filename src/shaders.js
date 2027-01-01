@@ -128,18 +128,19 @@ ${grain}${sunshine}void main(){
 // px: pixels across something 0.3 m wide, one metre from the lens.
 export const HANDFUL = 30;
 export const soilVertex = common + grain + `
-in vec3 position; in float vol; uniform float px; out float tint;
+in vec3 position; in float vol; uniform float px; out float tint,wet;
 void main(){
-  vec2 s=position.xz*7.3+float(gl_VertexID)*vec2(.731,1.137); // where a parcel is from above never changes, so its crumbs keep their places
+  wet=0.; vec2 s=position.xz*7.3+float(gl_VertexID)*vec2(.731,1.137); // where a parcel is from above never changes, so its crumbs keep their places
   vec3 r=vec3(hash(s),hash(s+3.1),hash(s+7.7))*2.-1.; float wide=.16+.55*pow(vol,.3333), many=8.+vol*260.;
   tint=hash(s+5.3); gl_Position=projectionMatrix*viewMatrix*vec4(position+r*vec3(wide,wide*1.5,wide),1);
   float size=float(gl_VertexID)<many?mix(.05,.17,tint*tint)*(.8+.5*min(1.,vol*8.)):0.; if(size==0.) gl_Position=vec4(2,2,2,1);
   gl_PointSize=max(1.,px/.3*size/gl_Position.w);}`;
 export const crumbVertex = common + `
-in vec3 position,look; uniform float px; out float tint; void main(){tint=fract(float(gl_VertexID)*.37)*.9-.95; // darker than falling soil: fresh from underneath
+in vec3 position,look; uniform float px; out float tint,wet; void main(){wet=look.z; tint=fract(float(gl_VertexID)*.37)*.9-.95; // darker than falling soil: fresh from underneath
   gl_Position=projectionMatrix*viewMatrix*vec4(position,1);gl_PointSize=max(1.,px/.3*look.x/gl_Position.w);}`;
 export const soilFragment = common + develop + `
-in float tint; out vec4 o; void main(){vec2 d=gl_PointCoord-.5; if(dot(d,d)>.25)discard;
+in float tint,wet; out vec4 o; void main(){vec2 d=gl_PointCoord-.5; if(dot(d,d)>.25)discard;
+  if(wet>.5){o=vec4(develop(mix(vec3(.45,.66,.74),vec3(1),smoothstep(.16,.05,length(d+vec2(.12,.14))))),1);return;} // a drop, with a glint
   float lit=clamp(.62-d.y*.9-d.x*.35,0.,1.); o=vec4(develop((sand==1?vec3(.83,.78,.68):photo==1?vec3(.67,.52,.36):vec3(.72,.46,.26))*(.45+.62*lit)*(.82+.3*tint)),1);}`;
 
 // Dust and exhaust: soft round puffs. look: size in metres, strength, and 1 for smoke.

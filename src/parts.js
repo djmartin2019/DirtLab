@@ -12,6 +12,9 @@ export const soilPaint = new THREE.MeshLambertMaterial({ color: SOIL });
 export const soilColor = sand => { soilPaint.color.set(sand ? 0xd6c8ac : SOIL); dust.value.copy(soilPaint.color); };
 
 // ---------- materials
+// Materials that reflect surroundings(). Those made before it are given them then.
+const reflecting = []; let around = null;
+export const shiny = m => { reflecting.push(m); m.envMap = around; return m; };
 // chip: how easily the edges wear through, to the colour in under. dirty: how much soil clings.
 function toy({ color, roughness, metalness = 0, chip = 0, under = 0x77746e, dirty = 1, shine = 1 }) {
   const m = new THREE.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: shine });
@@ -33,8 +36,10 @@ float lumps(vec3 p){vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor=mix(mix(roughnessFactor+.12*rub,.5,bare),1.,cling);');
   };
   m.customProgramCacheKey = () => 'toy';
-  return m;
+  return shiny(m);
 }
+export const plastic = color => toy({ color, roughness: 0.38, dirty: 0.16 }); // moulded, in a child's colours
+export const BRASS = toy({ color: 0xc9973a, roughness: 0.3, metalness: 0.9, dirty: 0.4 });
 export const PAINT = toy({ color: 0xffaa00, roughness: 1 - gloss, chip: 1, dirty: 0.8 });  // enamel on pressed steel
 export const PLASTIC = toy({ color: 0x1d1d20, roughness: 0.55, dirty: 0.7 });
 export const RUBBER = toy({ color: 0x242426, roughness: 0.85, dirty: 1.25, shine: 0.5 });
@@ -57,7 +62,7 @@ export function surroundings(renderer) {
   g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
   const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })), maker = new THREE.PMREMGenerator(renderer);
   const { texture } = maker.fromScene(new THREE.Scene().add(sky), 0.02);
-  for (const m of [PAINT, PLASTIC, RUBBER, STEEL, CHROME, GLASS, LAMP, AMBER]) m.envMap = texture;
+  around = texture; for (const m of reflecting) { m.envMap = texture; m.needsUpdate = true; }
   maker.dispose(); g.dispose(); sky.material.dispose();
 }
 

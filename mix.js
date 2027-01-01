@@ -19,7 +19,7 @@ export class Ears {
   constructor(sim, machines) { this.sim = sim; this.machines = machines; this.forget(); }
   // A different world has been put in place: whatever changed made no noise.
   forget() {
-    this.ticks = this.sim.ticks; this.parcels = new Set(this.sim.parcels); this.load = this.sim.scoop.load;
+    this.ticks = this.sim.ticks; this.parcels = new Set(this.sim.parcels); this.load = this.sim.scoop.load; this.bucket = this.sim.bucket;
     this.was = {}; this.heard = { soil: 0, water: 0, landed: [] }; this.turn = 0; this.running = 0;
     for (const id in this.machines) { this.was[id] = this.posture(this.machines[id]); this.heard[id] = { effort: 0, roll: 0, rams: 0, speed: 0 }; }
   }
@@ -39,7 +39,7 @@ export class Ears {
     for (const p of this.parcels) if (!now.has(p)) { heard.landed.push(p); fell += p.vol; }
     this.parcels = now;
 
-    let moving = 0; // m3 per second that blades and buckets push about
+    let moving = 0; // m3 per second that blades, buckets and spades push about
     for (const id in this.machines) {
       const m = this.machines[id], h = heard[id], a = this.was[id], b = this.was[id] = this.posture(m), speed = m.speed();
       const roll = Math.min(1, Math.abs(speed) / m.tune.speed + Math.abs(b.heading - a.heading) / seconds / m.tune.turnRate * 0.6);
@@ -50,6 +50,7 @@ export class Ears {
       h.effort = near(h.effort, Math.min(1, roll * 0.45 + strain + h.rams * 0.3));
     }
     moving += Math.max(0, sim.scoop.load - this.load) / seconds; this.load = sim.scoop.load;
+    moving += Math.max(0, sim.bucket - this.bucket) / seconds; this.bucket = sim.bucket; // dug by hand
     const soil = upTo(fell / seconds, 6) + upTo(sim.sliding / seconds * gone, 25) + upTo(moving, 7);
     heard.soil = near(heard.soil, soil < 0.01 ? 0 : Math.min(1, soil));
 
