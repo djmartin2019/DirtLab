@@ -10,10 +10,15 @@ export class Truck extends TrackedMachine {
     super(sim, FEEL.truck, HULL);
     this.place(at);
   }
+  // Put down empty. What was in the bed is left behind where it was.
   place(at) {
+    this.sim.bed.scatter();
     super.place(at);
     this.steer = 0; // angle of the front wheels, radians. Left is positive
+    this.carry();
   }
+  // Tell the soil where the bed is.
+  carry() { this.sim.bed.move(this.body.translation(), this.body.rotation()); }
   // Each tyre is flat where it meets the ground, so it has three points in a row.
   contacts() {
     const { wheelbase, gauge, ride, flat } = this.tune;
@@ -29,6 +34,7 @@ export class Truck extends TrackedMachine {
     const t = this.tune, by = t.steerRate * DT;
     this.steer += clamp(turn * t.lock - this.steer, -by, by);
     this.roll(drive, turn);
+    this.carry();
   }
 
   save() { return { ...super.save(), steer: this.steer }; }

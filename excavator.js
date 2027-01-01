@@ -2,13 +2,15 @@
 // Point and dig: the bucket goes to where the player points and the arm works out its own joints.
 import { N, C, DT } from './sim.js';
 import { FEEL } from './feel.js';
-import { TrackedMachine, clamp, rotate } from './tracked.js';
+import { TrackedMachine, clamp } from './tracked.js';
+import { rotate, undo } from './vector.js';
 
 const W = (N - 1) * C;
 const HULL = [[0.6, 1.9, 1], [-1.6, 1.3, 1.1]]; // cab roof and counterweight
+const ROOM = 1.3;     // metres the middle of the bucket keeps from the sides of a truck, unless it is above them
+const OVER = 0.35;    // metres above a truck that it passes over
 const STEP_UP = 0.8;  // tallest face the bucket sweeps into while digging. It climbs over anything higher
 const PATIENCE = 6;   // seconds it tries to reach the spot to dump at, before it dumps where it is
-const undo = q => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
 
 // Angles above level, in radians, that put the bucket's tip r metres out and y up from the centre of mass.
 // Null if the arm cannot reach.
@@ -48,11 +50,11 @@ export class Excavator extends TrackedMachine {
   toward({ x, z }) {
     const at = this.body.translation(), y = this.sim.heightAt(x, z);
     const v = rotate(undo(this.body.rotation()), { x: x - at.x, y: y - at.y, z: z - at.z });
-    const far = this.span(clamp(v.y, -4, 3));
+    const over = this.sim.bed.top(x, z, ROOM), far = Math.min(this.span(clamp(v.y, -4, 3)), over > -Infinity ? this.span(over + OVER - at.y) : Infinity);
     return { swing: Math.atan2(v.z, v.x), r: clamp(Math.hypot(v.x, v.z), this.tune.near, far) };
   }
   // The place it would really dig, when pointed at one.
-  nearest(aim) { const { swing, r } = this.toward(aim), p = this.pointAt(swing, r, 0); return { x: clamp(p.x, 1, W - 1), z: clamp(p.z, 1, W - 1) }; }
+  nearest(aim) { const { swing, r } = this.toward(this.sim.bed.mouth(aim.x, aim.z) ?? aim), p = this.pointAt(swing, r, 0); return { x: clamp(p.x, 1, W - 1), z: clamp(p.z, 1, W - 1) }; }
   // Furthest reach with the tip at a height.
   span(y) { const { boom, stick, foot, wrist } = this.tune, l = boom + stick - 0.05, dy = y + wrist - foot.y; return foot.x + Math.sqrt(Math.max(0, l * l - dy * dy)); }
 
@@ -65,12 +67,12 @@ export class Excavator extends TrackedMachine {
 
   // Hold to dig. Letting go keeps the load, wherever that is: only empty() drops it.
   decide(aim, dig) {
-    if (aim) this.aim = { x: clamp(aim.x, 1, W - 1), z: clamp(aim.z, 1, W - 1) };
+    if (aim) this.aim = this.sim.bed.mouth(aim.x, aim.z) ?? { x: clamp(aim.x, 1, W - 1), z: clamp(aim.z, 1, W - 1) }; // at a truck, it lines up with the bed
     this.held = dig;
     if (!dig) this.spent = false;
     const loaded = this.sim.scoop.load > 0;
     if (this.job === 'dump' && loaded) return;
-    this.job = dig && this.aim && !this.spent && !this.full ? 'dig' : loaded ? 'carry' : 'rest';
+    this.job = dig && this.aim && !this.spent && !this.full && this.sim.bed.top(this.aim.x, this.aim.z, ROOM) === -Infinity ? 'dig' : loaded ? 'carry' : 'rest';
   }
   // Drop the whole load where the player is pointing now. False if there is none.
   empty() {
@@ -87,20 +89,21 @@ export class Excavator extends TrackedMachine {
 
     // Sideways, unless the ground there is too high: then it goes up first.
     const next = { swing: arm.swing + clamp(around, -t.swingRate * DT, t.swingRate * DT), r: arm.r + clamp(want.r - arm.r, -t.reachRate * DT, t.reachRate * DT) };
-    const to = this.pointAt(next.swing, next.r, arm.y), high = sim.highest(to.x, to.z, this.facing(next.swing), length, width);
+    const to = this.pointAt(next.swing, next.r, arm.y), high = Math.max(sim.highest(to.x, to.z, this.facing(next.swing), length, width), sim.bed.top(to.x, to.z, ROOM));
     const atSpot = digging && off < 0.4, blocked = !atSpot && high > tip.y + (inGround ? STEP_UP : -0.1);
     if (!blocked) Object.assign(arm, next);
     else if (under > tip.y + 1 && !digging) arm.r = Math.max(t.near, arm.r - t.reachRate * DT); // inside a wall: fold in
 
     // Up and down.
     const end = this.pointAt(want.swing, want.r, arm.y), there = sim.heightAt(end.x, end.z);
-    const level = blocked ? high + 0.3 : !digging ? Math.max(there, under) + t.clear : atSpot ? tip.y - 1 : inGround ? tip.y : there + 0.3;
+    const truck = Math.max(sim.bed.top(tip.x, tip.z, ROOM), sim.bed.top(end.x, end.z, ROOM)); // if there is one under it, or where it is going
+    const level = blocked ? high + OVER : !digging ? Math.max(there + t.clear, under + t.clear, truck + OVER) : atSpot ? tip.y - 1 : inGround ? tip.y : there + 0.3;
     const lean = Math.max(0.3, this.up().y), rise = t.liftRate * DT;
     if (goal || blocked) arm.y += clamp((level - tip.y) / lean, -rise, rise);
     this.fitArm();
 
     if (digging) this.bite(lean, rise);
-    if (job === 'dump' && (off < 0.5 && tip.y > under + 0.4 || ++this.waited > PATIENCE / DT)) { const p = this.tip(); sim.scoop.tip(p.x, p.y, p.z, t.dumpRate * DT); this.tipping = true; } else this.tipping = false;
+    if (job === 'dump' && (off < 0.5 && tip.y > under + 0.4 && tip.y > truck || ++this.waited > PATIENCE / DT)) { const p = this.tip(); sim.scoop.tip(p.x, p.y, p.z, t.dumpRate * DT); this.tipping = true; } else this.tipping = false;
     arm.curl += ((this.tipping ? 1 : digging ? 0.35 : 0) - arm.curl) * 0.15;
   }
   // Take the soil the bucket has gone into. What is left holds the bucket up.

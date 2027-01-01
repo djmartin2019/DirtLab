@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FEEL } from '../feel.js';
+import { createHeap, bedHeap } from './heap.js';
 import { PAINT, PLASTIC, RUBBER, STEEL, GLASS, LAMP, AMBER, Moulding } from './parts.js';
 
 // The bed from the side: low and sloped up at the back, high in front where it meets the lip over the cab.
@@ -24,7 +25,7 @@ function tyre(wheel, r, wide, side) {
   m.bake(wheel);
 }
 
-export function createTruck(scene, sim, truck) {
+export function createTruck(scene, sim, truck, light) {
   const { wheelbase, gauge, trackWidth, ride, wheel: r } = FEEL.truck, axle = r - ride;
   const body = new THREE.Group(); scene.add(body);
   const m = new Moulding();
@@ -75,6 +76,19 @@ export function createTruck(scene, sim, truck) {
   b.round(STEEL, [0, 0, 0], 0.12, 1.5, 'z', 18);
   b.bake(bed, [1, -0.1]);
 
+  // ---------- the soil in it, and a light round the rim for when it is pointed at
+  const { capacity, back, front, half, floor } = FEEL.truck.bed, long = front - back;
+  const soil = createHeap(bed, bedHeap(long, half * 2 - 0.05), light), glow = new THREE.Group(), bright = new THREE.MeshBasicMaterial({ color: 0xfffbe0 }); bed.add(glow);
+  const strip = (w, d, x, y, z, tilt = 0) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d).rotateZ(tilt), bright); g.position.set(...put([x, y]), z); g.renderOrder = 2; glow.add(g); };
+  for (const s of [-1, 1]) for (const [p, q] of [[BED[4], BED[5]], [BED[5], BED[6]]]) strip(Math.hypot(q[0] - p[0], q[1] - p[1]), 0.1, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + 0.09, s * (wide / 2 - 0.03), Math.atan2(p[1] - q[1], p[0] - q[0]));
+  strip(0.1, wide, BED[0][0], BED[0][1] + 0.09, 0);
+  function heap() {
+    const { load, level } = sim.bed, full = load / capacity, edge = Math.max(floor + 0.03, level - 0.1 - 0.2 * full), up = Math.min(1, (edge - 0.72) / 0.43); // the ends slope, so there is more room higher up
+    soil.visible = load > 0.02; if (!soil.visible) return;
+    const from = -2.4 - 0.5 * up, to = 0.28 + 0.42 * up, spread = Math.min(1, 0.55 + load * 0.3); // a little soil does not reach the sides
+    soil.position.set(...put([(from + to) / 2, edge]), 0); soil.scale.set((to - from) / long * spread, 0.12 + 0.5 * Math.min(1, load / 3) , spread);
+  }
+
   // ---------- wheels: the front two turn on a post as well as rolling
   const wheels = [-1, 1].flatMap(end => [-1, 1].map(s => {
     const post = new THREE.Group(), g = new THREE.Group(); post.position.set(end * wheelbase / 2, axle, s * gauge / 2); body.add(post); post.add(g);
@@ -88,9 +102,9 @@ export function createTruck(scene, sim, truck) {
       const ahead = (p.x - last.x) * Math.cos(p.heading) + (p.z - last.z) * Math.sin(p.heading), turned = p.heading - last.heading;
       if (Math.abs(ahead) < 1) for (const w of wheels) w.rolled += (ahead - w.side * turned * gauge / 2) / (w.front ? Math.cos(truck.steer) : 1); // a jump is an undo or reset
     }
-    last = p;
+    last = p; heap();
     for (const w of wheels) { w.g.rotation.z = -w.rolled / r; if (w.front) w.post.rotation.y = truck.steer; }
   }
   const mouth = new THREE.Vector3();
-  return { place, stack: () => body.localToWorld(mouth.set(0.98, 2.1, 1.16)) };
+  return { place, light(on) { glow.visible = on; }, stack: () => body.localToWorld(mouth.set(0.98, 2.1, 1.16)) };
 }

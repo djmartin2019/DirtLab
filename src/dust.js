@@ -50,8 +50,8 @@ export function createDust(scene, sim, uniforms) {
     const { excavator } = machines;
     const { dust, exhaust, crumbs: loose } = settings;
     for (const p of heard.landed) {
-      const d = dry(p.x, p.z), n = due('land', p.vol * 16 * dust * d, 1);
-      for (let i = 0; i < n; i++) puff(p.x + any(-0.5, 0.5), sim.heightAt(p.x, p.z) + 0.25, p.z + any(-0.5, 0.5), any(0.8, 1.5), 0.42, any(1, 2.2), any(0.2, 0.7));
+      const d = p.caught ? 0.5 : dry(p.x, p.z), n = due('land', p.vol * 16 * dust * d, 1);
+      for (let i = 0; i < n; i++) puff(p.x + any(-0.5, 0.5), (p.caught ? p.y : sim.heightAt(p.x, p.z)) + 0.25, p.z + any(-0.5, 0.5), any(0.8, 1.5), 0.42, any(1, 2.2), any(0.2, 0.7));
     }
     for (const [id, m] of Object.entries(machines)) {
       const { effort, speed, roll } = heard[id], at = m.pose(), cos = Math.cos(at.heading), sin = Math.sin(at.heading), t = m.tune, back = -Math.sign(speed || 1) * t.length * 0.45;

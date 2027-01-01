@@ -74,6 +74,10 @@ export const FEEL = {
     wheelbase: 3.1, gauge: 2.3, trackWidth: 0.7, // trackWidth: of a tyre
     wheel: 0.85, flat: 0.75,                     // radius of a wheel, and how much of it is flat on the ground
     lock: 0.52, steerRate: 1.6,                  // furthest the front wheels turn, radians, and how fast
+    // The bed, in metres from the centre of mass. x runs forward: tail, back of the soil, front wall, end of the lip over the cab, nose.
+    // y: floor, sides, and top, the highest point. half, wide: to the sides of the soil and of the truck. area: m2 the soil spreads over.
+    bed: { capacity: 7.5, tail: -3.05, back: -2.9, front: 0.72, lip: 2.5, nose: 3.2, floor: 0.77, side: 1.97, top: 2.6, half: 1.35, wide: 1.56, area: 8.6,
+      holds: 0.72, pour: 9 },                    // holds: how upright it must be to keep its soil, 1 is level. pour: m3/s it loses when it is not
   },
   // The machines' finish, 0 to 1. gloss: how polished the enamel is. chips: paint worn off the edges. sand: soil clinging on.
   toys: { gloss: 0.68, chips: 0.4, sand: 0.6 },

@@ -5,6 +5,7 @@ import { Ground, N, C, AREA, DT } from './ground.js';
 import { Water } from './water.js';
 import { Blade } from './blade.js';
 import { Scoop } from './scoop.js';
+import { Bed } from './bed.js';
 import { Conveyor, Silo } from './plant.js';
 
 export { N, C, AREA, DT, LOOSE_TAN } from './ground.js';
@@ -18,6 +19,7 @@ export class Sim extends Ground {
     this.water = new Water(this);
     this.blade = new Blade(this);  // the dozer's
     this.scoop = new Scoop(this);  // the excavator's bucket
+    this.bed = new Bed(this);      // the dump truck's
     this.bucket = 0;      // m3 taken by the Dig tool
     this.parcels = [];    // soil in the air: {x,y,z,vx,vz,vy,vol}
     this.structures = []; // every piece, from structures.js. Change with install(), build() and demolish()
@@ -54,11 +56,11 @@ export class Sim extends Ground {
     return this;
   }
   soil() {
-    const ground = this.groundVolume(), { bucket } = this, scoop = this.scoop.load, blade = this.blade.load;
+    const ground = this.groundVolume(), { bucket } = this, scoop = this.scoop.load, blade = this.blade.load, bed = this.bed.load;
     let air = 0, machines = 0;
     for (const p of this.parcels) air += p.vol;
     for (const m of this.plant()) machines += m.volume();
-    return { ground, bucket, scoop, air, blade, machines, total: ground + bucket + scoop + air + blade + machines };
+    return { ground, bucket, scoop, air, blade, bed, machines, total: ground + bucket + scoop + air + blade + bed + machines };
   }
   soilDrift() { return this.soil().total - this.soilStart; }
   waterDrift() { return this.water.drift(); }
@@ -118,10 +120,12 @@ export class Sim extends Ground {
   // ---------- soil in the air
   drop(x, y, z, vol) { if (vol > 0) this.parcels.push({ x, y, z, vy: 0, vol }); }
   fall() {
+    const list = this.parcels; this.parcels = []; // what spills from the bed joins them, and falls from the next tick on
     let keep = 0;
-    for (const p of this.parcels) {
-      p.vy -= G * DT; p.y += p.vy * DT;
-      if (p.y > this.heightAt(p.x, p.z)) { this.parcels[keep++] = p; continue; }
+    for (const p of list) {
+      const before = p.y; p.vy -= G * DT; p.y += p.vy * DT;
+      if (this.bed.catch(p, before)) { p.caught = true; continue; }
+      if (p.y > this.heightAt(p.x, p.z)) { list[keep++] = p; continue; }
       const ci = Math.round(p.x / C), cj = Math.round(p.z / C), d = p.vol / AREA / 9;
       for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
         const k = (cj + b) * N + ci + a;
@@ -129,12 +133,12 @@ export class Sim extends Ground {
       }
       this.awake = true;
     }
-    this.parcels.length = keep;
+    list.length = keep; this.parcels = [...list, ...this.parcels];
   }
 
   step() {
     this.ticks++;
-    this.blade.step();
+    this.blade.step(); this.bed.step();
     for (const m of this.machines) m.step();
     for (const o of this.silos) o.step();
     if (this.parcels.length) this.fall();
@@ -145,14 +149,14 @@ export class Sim extends Ground {
 
   // Everything a later tick depends on, so replaying after load() gives the same world.
   save() {
-    const c = { land: this.saveGround(), water: this.water.save(), blade: this.blade.save(), scoop: this.scoop.load, structures: this.structures };
+    const c = { land: this.saveGround(), water: this.water.save(), blade: this.blade.save(), scoop: this.scoop.load, bed: this.bed.save(), structures: this.structures };
     for (const k of SAVED_VALUES) c[k] = this[k];
     c.parcels = this.parcels.map(p => ({ ...p }));
     c.machines = this.machines.map(m => m.save()); c.silos = this.silos.map(o => o.save());
     return c;
   }
   load(c) {
-    this.loadGround(c.land); this.water.load(c.water); this.blade.restore(c.blade); this.scoop.load = c.scoop; this.structures = c.structures;
+    this.loadGround(c.land); this.water.load(c.water); this.blade.restore(c.blade); this.scoop.load = c.scoop; this.bed.restore(c.bed); this.structures = c.structures;
     for (const k of SAVED_VALUES) this[k] = c[k];
     this.parcels = c.parcels.map(p => ({ ...p }));
     this.machines = c.machines.map(m => Conveyor.load(this, m)); this.silos = c.silos.map(o => Silo.load(this, o));

@@ -7,6 +7,7 @@ const SETTLE = 70; // ms before a press counts, so that a second finger can join
 export class Tool {
   static holds = true;       // holding the button uses it, instead of turning the camera
   static prop = null;        // the plaything that does it, see playthings.js
+  static loads = false;      // it can drop soil in the truck, so the truck can be pointed at
   static bar = null;         // id of the row of controls it needs, if any
   constructor(input) {
     this.input = input;
@@ -30,7 +31,7 @@ export class Tool {
   released() {}              // the hold just ended
   planned() { return null; } // pieces to preview: see view.draw()
   // The ground under the pointer, or null.
-  target() { const p = this.input.pointer.spot; return p && this.input.view.pick(p.x, p.y); }
+  target() { const p = this.input.pointer.spot; return p && this.input.view.pick(p.x, p.y, this.constructor.loads); }
   // Make a hold undoable, once.
   markHold() { const { held } = this.input.pointer; if (!held.marked) { this.input.mark(); held.marked = true; } }
 }
@@ -55,6 +56,7 @@ class Dig extends Brush {
   dab(x, z, r, steps) { this.input.sim.dig(x, z, r, this.input.rates.dig / Math.sqrt(steps)); }
 }
 class Dump extends Brush {
+  static loads = true;
   static prop = 'bucket';
   get works() { return this.input.sim.bucket > 0; }
   hint() { const { sim } = this.input; return sim.bucket > 0.05 ? `Hold to drop soil. Piles settle at about ${sim.tune.reposeDeg}°.` : 'The bucket is empty. Dig first.'; }
@@ -76,12 +78,14 @@ class Look extends Tool {
 }
 // Points the excavator's bucket. The excavator does the digging itself.
 class Bucket extends Tool {
+  static loads = true;
   get radius() { return FEEL.excavator.bucket.width / 2; }
-  hint() { return 'Point where to dig and hold. Space empties the bucket.'; }
+  hint() { return 'Point where to dig and hold. Space empties the bucket, on the ground or in the truck.'; }
   act() {
     this.aim = this.target();
-    this.cursor = this.aim && this.input.machines.excavator.nearest(this.aim); // where the bucket will really go
-    if (this.input.pointer.held) this.markHold();
+    const { machines, pointer, sim } = this.input, at = this.cursor = this.aim && machines.excavator.nearest(this.aim); // where the bucket will really go
+    if (at && this.aim.bed) at.bed = !!sim.bed.mouth(at.x, at.z); // not if the truck is too far off
+    if (pointer.held && !at?.bed) this.markHold();
   }
 }
 

@@ -60,17 +60,24 @@ class ExcavatorDriver extends Driver {
   arrive() { this.wasFull = this.machine.full; } // nothing new, so nothing to say
   watch() {
     const { load } = this.input.sim.scoop, { full } = this.machine;
-    if (full && !this.wasFull) say('Full. Point where you want it and press Space, or Empty bucket.');
+    if (full && !this.wasFull) say('Full. Point at the ground or the truck and press Space, or Empty bucket.');
     if (this.wasFull && load === 0 && this.input.driver === this) say('Point where to dig and hold.');
     this.wasFull = load > 0 && (this.wasFull || full);
   }
 }
 
 class TruckDriver extends Driver {
-  id = 'truck'; name = 'Dump truck'; start = 'truck'; rides = 'wheels';
+  id = 'truck'; name = 'Dump truck'; start = 'truck'; rides = 'wheels'; gauge = 'bed';
   help = 'It steers with its front wheels, so it needs room to turn';
   tool = 'look';
   sliders = [['speed', 'Truck speed (m/s)'], ['lock', 'Truck steering (rad)']];
+  get full() { return this.input.sim.bed.load > FEEL.truck.bed.capacity - 0.05; }
+  arrive() { this.wasFull = this.full; } // nothing new, so nothing to say
+  watch() {
+    const { full } = this;
+    if (full && !this.wasFull) say('The truck is full. Drive it somewhere, and Flip empties it out of the back.');
+    this.wasFull = full;
+  }
 }
 
 export const DRIVERS = [DozerDriver, ExcavatorDriver, TruckDriver];

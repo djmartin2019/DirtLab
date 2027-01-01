@@ -5,6 +5,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { N, C, DT } from './sim.js';
 import { FEEL } from './feel.js';
 import { deckUnder, deckCorners, strips } from './structures.js';
+import { dot, cross, rotate } from './vector.js';
 
 export const loadPhysics = () => RAPIER.init();
 
@@ -17,12 +18,6 @@ const STEP = FEEL.blade.bank;      // ground this far above a point on the dozer
 const MAX_DENT = 0.3;   // cap on spring travel, so a sudden bank cannot launch the dozer
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
-const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
-export const rotate = (q, v) => {
-  const t = cross(q, v), u = cross(q, t);
-  return { x: v.x + 2 * (q.w * t.x + u.x), y: v.y + 2 * (q.w * t.y + u.y), z: v.z + 2 * (q.w * t.z + u.z) };
-};
 
 // A machine extends this with its tool. It passes its entry in FEEL and the corners of its upper body, and calls
 // place() itself once it is ready. Overrides: place, drag, probes, step, save, load. One on wheels also overrides contacts, patch, pivot and yaw.
