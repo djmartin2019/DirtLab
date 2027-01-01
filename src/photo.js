@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FEEL } from '../feel.js';
 import { N, C } from '../sim.js';
-import { strength } from '../lens.js';
+import { strength, sharpAt } from '../lens.js';
 import { screenVertex, softenFragment, gatherFragment, printFragment } from './shaders.js';
 
 const feel = FEEL.photo, MIDDLE = (N - 1) * C / 2, FAR = 120; // how far off the sun's shadow camera stands
@@ -57,7 +57,7 @@ export function createPhoto(renderer, scene, camera) {
     }
     shared.size.value.copy(size); shared.planes.value.set(camera.near, camera.far);
     shared.unproject.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-    shared.focus.value = focus; shared.dist.value = dist; shared.most.value = Math.min(feel.most, strength(dist, settings.blur));
+    shared.focus.value = focus; shared.dist.value = dist; shared.sharp.value = sharpAt(dist); shared.most.value = Math.min(feel.most, strength(dist, settings.blur));
     renderer.setRenderTarget(full); renderer.render(scene, camera);
     if (shared.most.value > 0) { run(soften, small); run(gather, soft); }
     run(print, null);
@@ -67,5 +67,5 @@ export function createPhoto(renderer, scene, camera) {
     const reach = box ? 60 : 48; light.sand.value = box ? 1 : 0; shared.floorY.value = box ? box.lawn : -1.2;
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, bottom: 8 - reach, top: reach - 8 }); sun.shadow.camera.updateProjectionMatrix();
   }
-  return { settings, light, render, setting };
+  return { settings, light, render, setting, warmSun: WARM.sun.clone().normalize() };
 }

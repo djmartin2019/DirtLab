@@ -2,9 +2,10 @@
 // Only scenery. Sizes are toy metres at 1:25, so a 20 cm bucket is 5 m tall. The map's `box` says how high things are.
 import * as THREE from 'three';
 import { N, C } from '../sim.js';
+import { createPark, shadePark } from './park.js';
 import { lawnVertex, lawnFragment } from './shaders.js';
 
-const W = (N - 1) * C, THICK = 1.3, REACH = 420; // REACH: how far out the lawn is drawn
+const W = (N - 1) * C, THICK = 1.3, REACH = 1700; // REACH: how far out the lawn is drawn
 const noise = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }; // the same garden every time
 
 // Weathered boards, drawn once. Grain runs along u.
@@ -24,10 +25,10 @@ function timber() {
   return t;
 }
 
-export function createSandbox(scene, light) {
+export function createSandbox(scene, light, renderer) {
   const group = new THREE.Group(); group.visible = false; scene.add(group);
   const mesh = (geometry, material, parent = group) => { const m = new THREE.Mesh(geometry, material); m.renderOrder = 2; m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
-  const lawnHeight = { value: 0 };
+  const lawnHeight = { value: 0 }, shade = { value: null };
   let built = null;
 
   function frame({ lawn, top }) {
@@ -54,7 +55,7 @@ export function createSandbox(scene, light) {
 
   function grass(lawn) {
     const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-REACH, 0, -REACH, -REACH, 0, REACH, REACH, 0, REACH, -REACH, 0, -REACH, REACH, 0, REACH, REACH, 0, -REACH].map((v, i) => i % 3 === 1 ? lawn : v + W / 2), 3));
-    const m = mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: lawnVertex, fragmentShader: lawnFragment, uniforms: { ...light, lawn: lawnHeight },
+    const m = mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: lawnVertex, fragmentShader: lawnFragment, uniforms: { ...light, lawn: lawnHeight, shade },
       transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
     m.castShadow = false; m.frustumCulled = false; m.renderOrder = -1;
     // Tufts of five blades, thickest against the boards.
@@ -90,10 +91,10 @@ export function createSandbox(scene, light) {
     spade.position.set(28, lawn + 0.9, -6.5); spade.rotation.set(-1.45, 0, 1.9);
   }
 
-  // Show the park for a map with a box, or hide it. Returns whether it is showing.
-  function show(box) {
+  // Show the park for a map with a box, or hide it. sun: toward it. Returns whether it is showing.
+  function show(box, sun) {
     group.visible = !!box;
-    if (box && !built) { built = box; lawnHeight.value = box.lawn; frame(box); grass(box.lawn); toys(box.lawn); }
+    if (box && !built) { built = box; lawnHeight.value = box.lawn; frame(box); grass(box.lawn); toys(box.lawn); const park = createPark(box.lawn); group.add(park); shade.value = shadePark(renderer, park, box.lawn, sun); }
     return !!box;
   }
   return { show };

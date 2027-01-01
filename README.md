@@ -59,7 +59,7 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | `W` `A` `S` `D` | Drive |
 | `X` | Switch between bulldozer and excavator |
 | `T` | Flip back onto the tracks |
-| `C` | Overview camera |
+| `C` | Overview camera. Press it again in the Sandbox to see the park |
 | `V` | Switch between the photo look and the plain one |
 | `G` | Open or close the silo you point at |
 | `Ctrl`/`Cmd` + `Z` | Undo |

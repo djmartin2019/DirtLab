@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { N, C } from '../sim.js';
 import { FEEL } from '../feel.js';
-import { standBack, depthOf } from '../lens.js';
+import { stance, depthOf } from '../lens.js';
 import { createDozer } from './dozer.js';
 import { createExcavator } from './excavator.js';
 import { createGems } from './gems.js';
@@ -88,9 +88,10 @@ export function createView(canvas, sim, machines) {
   }
 
   const gems = createGems(scene);
-  const models = Object.entries(machines).map(([id, m]) => MODELS[id](scene, sim, m, light)), structures = createStructures(scene), park = createSandbox(scene, light), ghost = createStructures(scene, true);
+  const models = Object.entries(machines).map(([id, m]) => MODELS[id](scene, sim, m, light)), structures = createStructures(scene), park = createSandbox(scene, light, renderer), ghost = createStructures(scene, true);
 
-  function dress(map) { photo.setting(map.box); soilColor(!!map.box); park.show(map.box); } // what is around the land
+  let box = null; // the sandbox the land is in, if it is in one
+  function dress(map) { box = map.box; photo.setting(box); soilColor(!!box); park.show(box, photo.warmSun); } // what is around the land
 
   let seam; // the one in the texture
   function upload() {
@@ -124,19 +125,20 @@ export function createView(canvas, sim, machines) {
   let closer = 1; // how much more the lens magnifies than the old one
   let raised = 0; // extra pitch, to see the machine over a pit wall
   function look(seconds, overWalls, subject) { // subject: { x, z } of the ground to focus on
-    const { on, lens } = photo.settings, degrees = on ? lens : THREE.MathUtils.radToDeg(FEEL.camera.halfFov * 2);
-    closer = standBack(degrees);
-    const w = canvas.clientWidth, h = canvas.clientHeight, dist = cam.dist * closer * Math.max(1, 1.15 / (w / h));
-    raised += ((overWalls ? clearPitch : abovePitch)(sim, { ...cam, dist }) - cam.pitch - raised) * (1 - Math.exp(-FEEL.camera.follow.move * seconds));
+    const { on, lens } = photo.settings, w = canvas.clientWidth, h = canvas.clientHeight;
+    const s = stance(cam.dist, cam.pitch, on ? lens : THREE.MathUtils.radToDeg(FEEL.camera.halfFov * 2), !!box), dist = s.dist * Math.max(1, 1.15 / (w / h)), degrees = s.lens;
+    closer = s.dist / cam.dist;
+    const x = cam.x + (W / 2 - cam.x) * s.out, y = cam.y + FEEL.camera.bench.lift * s.out, z = cam.z + (W / 2 - cam.z) * s.out; // from the bench, the whole sandbox is the middle of the view
+    raised += ((overWalls ? clearPitch : abovePitch)(sim, { x, y, z, yaw: cam.yaw, pitch: s.pitch, dist }) - s.pitch - raised) * (1 - Math.exp(-FEEL.camera.follow.move * seconds));
     const ratio = Math.min(devicePixelRatio || 1, on ? FEEL.photo.pixels : 2);
     renderer.getSize(size);
     if (size.x !== w || size.y !== h || renderer.getPixelRatio() !== ratio) {
       renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
     }
-    camera.fov = degrees; camera.aspect = w / h; camera.near = Math.max(1, dist * 0.05); camera.far = dist + 400; camera.updateProjectionMatrix();
-    const pitch = cam.pitch + raised, c = Math.cos(pitch);
-    camera.position.set(cam.x + Math.sin(cam.yaw) * c * dist, cam.y + Math.sin(pitch) * dist, cam.z + Math.cos(cam.yaw) * c * dist);
-    camera.lookAt(cam.x, cam.y, cam.z);
+    camera.fov = degrees; camera.aspect = w / h; camera.near = Math.max(1, dist * 0.05); camera.far = dist + (box ? 1900 : 400); camera.updateProjectionMatrix();
+    const pitch = s.pitch + raised, c = Math.cos(pitch);
+    camera.position.set(x + Math.sin(cam.yaw) * c * dist, y + Math.sin(pitch) * dist, z + Math.cos(cam.yaw) * c * dist);
+    camera.lookAt(x, y, z);
     camera.updateMatrixWorld();
     const to = { x: subject.x, y: sim.heightAt(subject.x, subject.z), z: subject.z }, near = 1 - Math.exp(-FEEL.photo.refocus * seconds);
     for (const k of ['x', 'y', 'z']) sharp[k] += (to[k] - sharp[k]) * near;
@@ -148,8 +150,12 @@ export function createView(canvas, sim, machines) {
     ray.set((clientX - b.left) / b.width * 2 - 1, 1 - (clientY - b.top) / b.height * 2, 0.5).unproject(camera).sub(camera.position).normalize();
   }
   function ground(most) { // walk along the ray until it goes under the ground, or has gone far enough
-    const eye = camera.position;
-    for (let t = 1; t < most; t += 0.12) {
+    const eye = camera.position; let from = 1;
+    for (const [e, d, top] of [[eye.x, ray.x, W], [eye.z, ray.z, W]]) { // only the part over the land. From the bench that is a long way off
+      if (d === 0) continue;
+      const a = -e / d, b = (top - e) / d; from = Math.max(from, Math.min(a, b)); most = Math.min(most, Math.max(a, b) + 0.12);
+    }
+    for (let t = from; t < most; t += 0.12) {
       const x = eye.x + ray.x * t, y = eye.y + ray.y * t, z = eye.z + ray.z * t;
       if (x >= 0 && z >= 0 && x <= W && z <= W && y <= sim.heightAt(x, z)) return { x, z };
     }

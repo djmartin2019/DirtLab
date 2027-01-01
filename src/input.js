@@ -38,7 +38,7 @@ export class Input {
       x: () => this.board(this.drivers[(this.drivers.indexOf(this.driver) + 1) % this.drivers.length]),
       t: () => this.flip(),
       g: () => this.prompt.key(),
-      c: () => this.rig.overview(this.map),
+      c: () => this.rig.overview(),
       v: () => { const { photo } = view; photo.on = !photo.on; document.body.classList.toggle('plain', !photo.on); say(photo.on ? 'Photo look.' : 'Plain look.'); },
     };
     ['dig', 'dump', 'water', 'look', 'build', 'arm'].forEach((id, i) => { this.keys[i + 1] = () => { if (!$('t-' + id).hidden) this.choose(id); }; });
@@ -105,10 +105,13 @@ export class Input {
     if (map !== this.map) this.keeper.leave();
     this.history.back();
     for (const d of this.drivers) d.refresh();
-    if (map !== this.map) { this.showMap(map); this.rig.overview(map); }
+    if (map !== this.map) { this.showMap(map); this.rig.arrive(map); }
     this.keeper.touch(performance.now());
   }
-  showMap(map) { this.map = map; this.view.dress(map); this.keeper.id = map.id; $('map').value = map.id; history.replaceState(null, '', '#' + map.id); say(map.hint); } // the address remembers it
+  showMap(map) {
+    $('parkhint').hidden = !map.box;
+    this.map = map; this.view.dress(map); this.keeper.id = map.id; $('map').value = map.id; history.replaceState(null, '', '#' + map.id); say(map.hint); // the address remembers it
+  }
   // Go to a map, as the player left it. The one being left is kept.
   async openMap(map) {
     const visit = ++this.visit, record = await this.keeper.read(map.id);
@@ -117,9 +120,9 @@ export class Input {
     this.enter(map, record);
   }
   // The first map, as the page opens.
-  async begin() { this.enter(this.map, await this.keeper.read(this.map.id)); }
-  // Put a map in place: from a saved record if there is a good one, or new.
-  enter(map, record) {
+  async begin() { this.enter(this.map, await this.keeper.read(this.map.id), !matchMedia('(prefers-reduced-motion:reduce)').matches); }
+  // Put a map in place: from a saved record if there is a good one, or new. opening: show the park first.
+  enter(map, record, opening = false) {
     this.visit++;
     const kept = this.keeper.restore(record);
     if (!kept) {
@@ -128,7 +131,7 @@ export class Input {
       for (const d of this.drivers) d.machine.place(map[d.start]);
     }
     for (const d of this.drivers) d.arrive();
-    this.showMap(map); this.rig.overview(map);
+    this.showMap(map); this.rig.arrive(map, opening);
     if (kept) say('Welcome back. Everything is as you left it.');
   }
   // Start the map over. It takes two presses, because this also throws away what was kept.

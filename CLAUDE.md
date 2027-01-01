@@ -25,8 +25,8 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 - `scenarios.js`: the maps. Each entry has a name, a hint, a start for the dozer and one for the excavator (`digger`), and a `build()` that returns a Sim. Same rules as `sim.js`. No goals or win conditions: maps are places to play.
 - `structures.js`: decks, posts, conveyor belts and silos as plain data, and the geometry to stand on them. A map lists its own. Each one is a separate piece, so that players can place them later.
 - `kit.js`: the pieces players can place, and the rules for where they fit and what they snap to. `plan()` returns the parts, `sim.build()` adds them under one group number and `sim.demolish()` takes that group away. Pieces that came with the map have no group and stay.
-- `camera.js`: where the camera may look from: over pit walls, and never from underground. No DOM.
-- `lens.js`: how far back a longer lens stands, and how blurred each depth is. No DOM. The blur shader repeats `blurAt()`.
+- `camera.js`: where the camera may look from: over pit walls and silos, and never from underground. Also the path of a glide. No DOM.
+- `lens.js`: where the camera stands for each zoom and lens, and how blurred each depth is. No DOM. The blur shader repeats `blurAt()`.
 - `feel.js`: every feel value and slider range. Plain data.
 - `src/`: the page. It reads simulation state and changes it only through methods (`dig`, `dump`, `water.pour`, `build`, `setTune`, `save`, `load`). It never writes to the arrays.
   - `main.js`: starts everything and runs the loop.
@@ -34,7 +34,7 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `tools.js` and `build.js`: a class for each tool in the bar.
   - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
   - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders), `prompt.js` (the button over a silo).
-  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `sandbox.js` (the boards, lawn and toys around the Sandbox map), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `heap.js` for the soil they carry, `structures.js`, `gems.js`.
+  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `sandbox.js` (the boards, lawn and toys around the Sandbox map), `park.js` (the trees and playground beyond it), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `heap.js` for the soil they carry, `structures.js`, `gems.js`.
   - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
 - `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`: headless tests. Run with `node --test`.
@@ -53,6 +53,7 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - The park is 1:25, so 1 m in the sim is 4 cm there.
 - No children and no workers for now. No real brand names, logos or copied models.
 - V switches between the photo look and the plain one. The photo look is a long lens, blur by depth, and one low sun whose shadow map covers land, machines and structures. The plain look keeps its old lens and shadows.
+- The zoom is one continuous move. Past `camera.dist`, on maps with a `box`, `stance()` in `lens.js` widens the lens and lowers the camera to somebody's head height at the bench. The page opens there and moves in. Nothing may cut or pop along the way.
 - `cam.dist` is the zoom in the plain lens's terms. `view.look()` moves the camera back to suit the lens, so changing lens never changes how big things look.
 - Nothing within `FEEL.photo.sharp` of the focus is blurred. Keep that longer than the excavator's reach.
 - The land's shaders pick colours as they look on screen, and `develop()` turns them into linear light for the photo look.

@@ -3,6 +3,7 @@
 // and the rest is rock; S: top of the clay before digging) and each
 // vertex finds its column from gl_VertexID, so the geometry itself never changes.
 import { N, C } from '../sim.js';
+import { SHADE } from './park.js';
 
 const grain = `float hash(vec2 v){v=fract(v*vec2(123.34,345.45));v+=dot(v,v+34.3);return fract(v.x*v.y);}
 float noise(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -131,24 +132,27 @@ out vec4 o; void main(){vec2 d=gl_PointCoord-.5; if(dot(d,d)>.25)discard; o=vec4
 
 
 // ---------- the lawn around the Sandbox map. Far off it fades into the one the photograph has behind everything.
-const farLawn = `vec3 turfAt(vec2 g){return mix(vec3(.10,.14,.045),vec3(.17,.20,.07),noise(g*.03)*.6+noise(g*.09)*.4);}
+const farLawn = `vec3 turfAt(vec2 g){return mix(vec3(.135,.19,.055),vec3(.235,.275,.09),noise(g*.03)*.6+noise(g*.09)*.4);}
 `;
 export const lawnVertex = `precision highp float; in vec3 position; uniform mat4 projectionMatrix,viewMatrix; out vec3 p; void main(){p=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1);}`;
-export const lawnFragment = `precision highp float; precision highp int; precision highp sampler2DShadow;
-in vec3 p; out vec4 o; uniform int photo; uniform sampler2DShadow shadowMap; uniform mat4 shadowMatrix; uniform vec3 cameraPosition;
+export const lawnFragment = `precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
+in vec3 p; out vec4 o; uniform int photo; uniform sampler2DShadow shadowMap; uniform mat4 shadowMatrix; uniform vec3 cameraPosition; uniform sampler2D shade;
 ${grain}${farLawn}void main(){
   const float W=${(N - 1) * C}; vec2 off=max(-p.xz,p.xz-W); float out_=max(off.x,off.y);
   if(out_<.2) discard; // the sand is in here
   float far=length(p.xz-W*.5), near=clamp(90./distance(cameraPosition,p),0.,1.);
   vec3 c=turfAt(p.xz);
   c*=1.+near*(noise(p.xz*3.)*.9+noise(p.xz*vec2(9.,7.))*.9-.85);
-  c=mix(c,vec3(.52,.42,.26),smoothstep(.45,.75,noise(p.xz*.8)*.55+noise(p.xz*3.1)*.3+.35*(1.-out_/7.))*smoothstep(7.,1.,out_)*.8); // sand kicked over the edge
+  c=mix(c,vec3(.56,.47,.31),smoothstep(.45,.75,noise(p.xz*.8)*.55+noise(p.xz*3.1)*.3+.35*(1.-out_/7.))*smoothstep(7.,1.,out_)*.8); // sand kicked over the edge
+  float way=abs(p.z+215.+38.*sin(p.x*.0085+.6)), edge=noise(p.xz*.35)*3.; // a worn path, past the swings
+  c=mix(c,vec3(.36,.29,.19)*(.8+.4*noise(p.xz*1.3)),1.-smoothstep(11.,15.,way+edge));
+  float l=1.-.85*texture(shade,(p.xz-W*.5)/${SHADE.toFixed(1)}+.5).r;
   if(photo==1){
-    vec3 s=(shadowMatrix*vec4(p,1)).xyz; float l=1.;
-    if(all(greaterThan(s,vec3(0)))&&all(lessThan(s,vec3(1)))){ l=0.; for(int i=0;i<4;i++) l+=texture(shadowMap,vec3(s.xy+(vec2(i%2,i/2)-.5)*.0005,s.z-.0008)); l/=4.; }
+    vec3 s=(shadowMatrix*vec4(p,1)).xyz;
+    if(all(greaterThan(s,vec3(0)))&&all(lessThan(s,vec3(1)))){ float m=0.; for(int i=0;i<4;i++) m+=texture(shadowMap,vec3(s.xy+(vec2(i%2,i/2)-.5)*.0005,s.z-.0008)); l=min(l,m/4.); }
     c*=mix(vec3(.30,.34,.42),vec3(1),l);
-  } else c=pow(c*1.5,vec3(1./2.2));
-  float a=1.-smoothstep(170.,380.,far); o=vec4(c*a,a);
+  } else c=pow(c*1.5*mix(.5,1.,l),vec3(1./2.2));
+  float a=1.-smoothstep(700.,1500.,far); o=vec4(c*a,a);
 }`;
 
 // ---------- the photograph. See photo.js.
@@ -169,7 +173,7 @@ vec3 park(){
   float t=(eye.y-floorY)/max(-d.y,.001); vec2 g=eye.xz+d.xz*min(t,2000.);
   vec3 lawn=turfAt(g);
   float a=atan(d.x,d.z);
-  vec3 trees=mix(vec3(.05,.08,.03),vec3(.16,.19,.08),noise(vec2(a*14.,d.y*26.))), sky=mix(vec3(.86,.78,.62),vec3(.42,.58,.74),smoothstep(.05,.6,d.y));
+  vec3 trees=mix(vec3(.08,.12,.045),vec3(.21,.26,.11),noise(vec2(a*14.,d.y*26.))), sky=mix(vec3(.84,.86,.80),vec3(.30,.53,.80),smoothstep(.04,.42,d.y));
   vec3 up=mix(trees,sky,smoothstep(.08,.2,d.y+.06*noise(vec2(a*9.,3.))));
   return mix(lawn,up,smoothstep(-.05,.03,d.y));
 }
