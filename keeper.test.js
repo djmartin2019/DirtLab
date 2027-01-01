@@ -55,6 +55,15 @@ test('keep: saves when the player pauses, at least every so often while busy, an
   await quiet(4000); assert.strictEqual(store.writes, 1, 'after a pause'); await quiet(60000); assert.strictEqual(store.writes, 1, 'once is enough');
   await pass(60000, true); assert.ok(store.writes >= 3 && store.writes <= 6, `${store.writes} saves in a busy minute`);
 });
+test('keep: what the player did is saved soon after they stop, even while water keeps moving', async () => {
+  const store = shelf(), { keeper } = world('flood', store); let now = 0;
+  const flowing = async ms => { for (const end = now + ms; now < end; now += 100) { keeper.stir(now); await keeper.tick(now); } };
+  keeper.touch(now); await flowing(1500); assert.strictEqual(store.writes, 0, 'they may not have finished');
+  await flowing(1500); assert.strictEqual(store.writes, 1, 'kept within 3 s');
+  await flowing(60000); assert.ok(store.writes >= 3 && store.writes <= 5, `${store.writes} saves in a minute of only water`);
+  const before = store.writes; for (const end = now + 5000; now < end; now += 100) await keeper.tick(now);
+  assert.strictEqual(store.writes, before + 1, 'and once more when it comes to rest');
+});
 test('keep: leaving saves at once, starting over forgets, and a store that fails does not stop play', async () => {
   const store = shelf(), { keeper } = world('yard', store);
   await keeper.leave(); assert.strictEqual(store.writes, 0, 'nothing to keep yet');

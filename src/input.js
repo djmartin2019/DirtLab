@@ -131,7 +131,7 @@ export class Input {
     this.visit++;
     const kept = this.keeper.restore(record);
     if (!kept) {
-      this.keeper.worked = false; this.keeper.since = null;
+      this.keeper.worked = false; this.keeper.clear();
       this.sim.load(map.build().save());
       for (const d of this.drivers) d.machine.place(map[d.start]);
     }

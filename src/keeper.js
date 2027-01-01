@@ -15,21 +15,29 @@ export class Keeper {
     this.worked = false;   // whether the player has done anything here worth keeping
     this.since = null;     // when the oldest change that is not saved was made
     this.last = 0;         // when the newest was
+    this.played = null;    // when the player last did something that is not saved
     this.failed = () => {}; // called once, if saving does not work here
   }
   // The player did something.
-  touch(now) { this.worked = true; this.since ??= now; this.last = now; }
-  // The world is changing by itself: soil sliding, or falling. Only matters once the player has begun.
-  stir(now) { if (this.worked) this.touch(now); }
+  touch(now) { this.worked = true; this.since ??= now; this.last = this.played = now; }
+  // The world is changing by itself: water running, soil sliding or falling. Only matters once the player has begun.
+  // It does not put off saving what the player did: a spring can run for minutes.
+  stir(now) { if (this.worked) { this.since ??= now; this.last = now; } }
   // Call often. Saves if it is time to.
-  async tick(now) { if (this.since !== null && (now - this.last > PAUSE || now - this.since > LONGEST)) await this.save(); }
+  async tick(now) {
+    if (this.since === null) return;
+    const quiet = now - (this.played ?? this.last); // since the player stopped. If that is saved already, since the world came to rest
+    if (quiet > PAUSE || now - this.since > LONGEST) await this.save();
+  }
+  // Nothing is waiting to be saved.
+  clear() { this.since = this.played = null; }
   // The page is closing or going out of sight, or another map is opening.
   async leave() { if (this.worked) await this.save(); }
 
   // The copy is taken before this returns, so play can go on while it is written.
   async save() {
     const parts = {}; for (const name in this.parts) parts[name] = this.parts[name].save();
-    this.since = null;
+    this.clear();
     await this.attempt(() => this.store.write(this.id, { format: FORMAT, cells: N, parts }));
   }
   read(id) { return this.attempt(() => this.store.read(id)); }
@@ -37,11 +45,11 @@ export class Keeper {
   restore(record) {
     if (record?.format !== FORMAT || record.cells !== N) return false;
     try { for (const name in this.parts) this.parts[name].load(record.parts[name]); } catch { return false; }
-    this.worked = true; this.since = null;
+    this.worked = true; this.clear();
     return true;
   }
   // The map is new again, so there is nothing to keep.
-  async forget() { this.worked = false; this.since = null; await this.attempt(() => this.store.remove(this.id)); }
+  async forget() { this.worked = false; this.clear(); await this.attempt(() => this.store.remove(this.id)); }
 
   async attempt(fn) {
     try { return await fn(); } catch { if (!this.told) { this.told = true; this.failed(); } }
