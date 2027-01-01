@@ -29,6 +29,9 @@ export class Truck extends TrackedMachine {
   get pivot() { return -this.tune.wheelbase / 2; }
   yaw() { return this.speed() * Math.tan(this.steer) / this.tune.wheelbase; }
 
+  // The body itself keeps its weight, so the springs and the saved world do not change with the load.
+  get heft() { return 1 + this.tune.heavy * this.sim.bed.load / this.tune.bed.capacity; }
+
   // One tick. drive: 1 forward, -1 back. turn: 1 steers left, -1 right. tip: raise the bed, or else it comes down.
   step({ drive = 0, turn = 0, tip = false }) {
     const t = this.tune, by = t.steerRate * DT;

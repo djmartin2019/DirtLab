@@ -72,7 +72,7 @@ class TruckDriver extends Driver {
   tool = 'look';
   own = ['tip'];
   keys = { ' ': () => this.tipping() };
-  sliders = [['speed', 'Truck speed (m/s)'], ['lock', 'Truck steering (rad)']];
+  sliders = [['speed', 'Truck speed (m/s)'], ['lock', 'Truck steering (rad)'], ['heavy', 'Weight of a full load']];
   constructor(input) {
     super(input);
     const button = $('tip'), { held } = input;
