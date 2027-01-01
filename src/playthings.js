@@ -41,12 +41,15 @@ export function can() {
   return m.bake(new THREE.Group(), [4, 0]);
 }
 
+// The hand tools where somebody dropped them in the grass. spot: x and z from the map's corner, and how far above the grass.
+export function handTools() {
+  const lay = (g, x, y, z, rx, ry, rz) => { g.rotation.set(rx, ry, rz); g.spot = new THREE.Vector3(x, y, z); return g; };
+  return { bucket: lay(bucket(), 17, 2.6, -9, 0.35, 0.6, 1.45), spade: lay(spade(), 27, 0.5, -5.5, -1.5, 0, 1.9), can: lay(can(), 50, 0, -9, 0, 0.7, 0) };
+}
+
 // ---------- what was left lying about. box: see scenarios.js. wide: the sand, in metres
-// Returns the spade, bucket and can, so that they can leave the grass while they are in use.
 export function leftBehind(group, { lawn, top }, wide) {
   const put = (g, x, y, z, rx = 0, ry = 0, rz = 0) => { g.position.set(x, y, z); g.rotation.set(rx, ry, rz); group.add(g); return g; };
-  const lying = { bucket: put(bucket(), 17, lawn + 2.6, -9, 0.35, 0.6, 1.45), spade: put(spade(), 27, lawn + 0.5, -5.5, -1.5, 0, 1.9), can: put(can(), 50, lawn, -9, 0, 0.7, 0) };
-
   const sieve = new Moulding().add(YELLOW, lathe([[1.7, 0], [2.1, 1.3], [2.3, 1.35], [2.3, 1.55], [2, 1.5], [1.55, 0.05]])).block(YELLOW, [3, 1.42, 0], [1.7, 0.22, 0.6], 0.1);
   for (let i = -5; i <= 5; i++) { const x = i * 0.3, l = 2 * Math.sqrt(1.7 ** 2 - x * x); sieve.block(YELLOW, [x, 0.08, 0], [0.09, 0.1, l], 0.03).block(YELLOW, [0, 0.08, x], [l, 0.1, 0.09], 0.03); }
   put(sieve.bake(new THREE.Group(), [1, 0]), wide + 6.5, lawn + 0.35, 14, 0.12, 2.2, 0.05);
@@ -67,7 +70,6 @@ export function leftBehind(group, { lawn, top }, wide) {
   shoe.add(BLUE, lathe([[0.72, 0], [0.7, 1], [0.78, 1.15], [0.68, 1.2], [0.58, 1], [0.58, 0.1], [0, 0.1]], 28).scale(1.35, 1, 1), { turn: at(-0.8, 0.42, 0) });
   for (const x of [0.3, 0.7]) shoe.block(WHITE, [x, 1.36 - x * 0.2, 0], [0.2, 0.1, 1.05], 0.045);        // straps
   put(shoe.bake(new THREE.Group(), [1, 0]), -7, lawn + 0.1, 41, 0, 2.3, 0.05);
-  return lying;
 }
 
 // ---------- the tool in the player's hand. It leans away to the right, so that it does not cover the work.
@@ -100,16 +102,20 @@ export function createHand(scene) {
 }
 
 // ---------- a garden hose for each spring, lying on whatever the ground is now
-export function createHoses(scene, sim) {
+// outside(x, z): height of the lawn beyond the map, where the hose comes from.
+export function createHoses(scene, sim, outside) {
   let hoses = [], count = 0;
   const key = list => list.map(p => `${p.x},${p.z}`).join(), nozzle = () => new Moulding().round(BRASS, [0.3, 0, 0], 0.36, 0.9, 'x').round(BRASS, [0.95, 0, 0], 0.25, 0.6, 'x').round(GREEN, [-0.25, 0, 0], 0.42, 0.4, 'x').bake(new THREE.Group());
   let known = '';
   const X = new THREE.Vector3(1, 0, 0), way = new THREE.Vector3();
   function lay(h) {
     const path = hosePath(sim, h.spring).map(p => ({ ...p, y: Math.max(p.y, sim.heightAt(p.x, p.z) + depthAt(p.x, p.z) + HOSE * 0.5) })); // it floats
+    const [a, b] = path, ox = a.x < 0.01 ? -1 : a.x > 63.7 ? 1 : 0, oz = ox ? 0 : a.z < 0.01 ? -1 : 1, sx = (a.x - b.x) * 3, sz = (a.z - b.z) * 3; // on out over the grass, curving away
+    const tail = Array.from({ length: 22 }, (_, i) => { const d = (22 - i) ** 1.6, bend = Math.sin(d * 0.07) * 9 * Math.min(1, d / 20), x = a.x + ox * d + (oz ? bend + sx * Math.min(1, d / 6) : 0), z = a.z + oz * d + (ox ? bend + sz * Math.min(1, d / 6) : 0); return { x, y: outside(x, z) + HOSE, z }; });
+    path.unshift(...tail);
     const mark = path.reduce((s, p) => s + Math.round(p.y * 25) * 31 % 9973, 0); if (mark === h.mark) return;
     h.mark = mark; const last = path.length - 1; for (let i = 0; i < 6; i++) path[last - i].y += 0.9 * (1 - i / 6) ** 2; // the end is propped up
-    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path.map(p => new THREE.Vector3(p.x, p.y, p.z))), 110, HOSE, 10).toNonIndexed(); g.deleteAttribute('uv');
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path.map(p => new THREE.Vector3(p.x, p.y, p.z))), 220, HOSE, 10).toNonIndexed(); g.deleteAttribute('uv');
     g.setAttribute('worn', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2).fill(0.3), 2));
     h.tube.geometry.dispose(); h.tube.geometry = g; h.end = path[last];
     way.set(h.spring.x - h.end.x, 0.1, h.spring.z - h.end.z).normalize(); h.nozzle.position.set(h.end.x, h.end.y, h.end.z); h.nozzle.quaternion.setFromUnitVectors(X, way); h.way = way.clone();
@@ -128,5 +134,5 @@ export function createHoses(scene, sim) {
   function jets() {
     return hoses.filter((h, i) => sim.water.springs[i]?.left > 0).map(({ end, way: w }) => ({ x: end.x + w.x * 1.2, y: end.y + 0.1, z: end.z + w.z * 1.2, vx: w.x * 2.6, vy: 1, vz: w.z * 2.6, wide: 0.12, rate: 110 }));
   }
-  return { place, jets };
+  return { place, jets, forget() { known = null; } }; // forget: the lawn has changed
 }

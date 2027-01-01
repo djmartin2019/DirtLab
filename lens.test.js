@@ -49,7 +49,7 @@ const zooms = Array.from({ length: 400 }, (_, i) => camera.dist[0] * (camera.ben
 test('zoom: one smooth move from the job to the bench, with no jumps', () => {
   let last = null;
   for (const dist of zooms) {
-    const s = stance(dist, camera.start.pitch, photo.lens, true), high = Math.sin(s.pitch) * s.dist, size = 1 / (s.dist * Math.tan(s.lens * Math.PI / 360));
+    const s = stance(dist, camera.start.pitch, photo.lens), high = Math.sin(s.pitch) * s.dist, size = 1 / (s.dist * Math.tan(s.lens * Math.PI / 360));
     if (last) {
       assert.ok(size < last.size, 'everything gets smaller all the way out');
       assert.ok(Math.abs(s.pitch - last.pitch) < 0.02 && Math.abs(s.lens - last.lens) < 1 && Math.abs(s.dist / last.dist - 1) < 0.03 && Math.abs(high / last.high - 1) < 0.05, `jump at ${dist}`);
@@ -59,13 +59,13 @@ test('zoom: one smooth move from the job to the bench, with no jumps', () => {
   assert.ok(Math.abs(last.pitch - camera.bench.pitch) < 1e-9 && Math.abs(last.lens - camera.bench.lens) < 1e-9);
 });
 test('zoom: at the bench the camera is as high as a person, and sees the horizon', () => {
-  const s = stance(camera.bench.dist, camera.start.pitch, photo.lens, true), metres = Math.sin(s.pitch) * s.dist / 25;
+  const s = stance(camera.bench.dist, camera.start.pitch, photo.lens), metres = Math.sin(s.pitch) * s.dist / 25;
   assert.ok(metres > 1 && metres < 2.2, `${metres} m`);
   assert.ok(s.pitch < s.lens * Math.PI / 360);
 });
-test('zoom: close in, and on maps with no park, nothing about the view changes', () => {
-  for (const [dist, park] of [[24, true], [camera.dist[1], true], [camera.dist[1], false]]) {
-    const s = stance(dist, 0.6, 22, park); near(s.pitch, 0.6); near(s.lens, 22); near(s.dist, dist * standBack(22)); assert.equal(s.out, 0);
+test('zoom: close in, nothing about the view changes', () => {
+  for (const dist of [24, camera.dist[1]]) {
+    const s = stance(dist, 0.6, 22); near(s.pitch, 0.6); near(s.lens, 22); near(s.dist, dist * standBack(22)); assert.equal(s.out, 0);
   }
 });
 test('zoom: the whole sandbox stays sharp from the bench', () => assert.equal(blurAt(200 + 30, 200, camera.bench.dist, 1), 0));

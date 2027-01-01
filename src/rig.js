@@ -13,22 +13,21 @@ export class CameraRig {
     this.gliding = null;   // a move in progress: { from, to, seconds, at }
     this.map = null;
   }
-  // The usual view of the map being played, and the one from the bench if it has a park.
+  // The usual view of the map being played, and the one from the bench.
   get home() { return { ...feel.start, ...this.map.view }; } // some maps are higher up
   get bench() { return { ...this.home, dist: feel.bench.dist }; }
-  get farthest() { return this.map?.box ? feel.bench.dist : feel.dist[1]; }
 
-  // A map has opened. opening: move in from the bench, if it has one.
+  // A map has opened. opening: move in from the bench.
   arrive(map, opening) {
     this.map = map; this.following = this.settling = false; this.gliding = null;
-    Object.assign(this.cam, opening && map.box ? this.bench : this.home);
-    if (opening && map.box) this.glide(this.home, feel.opening);
+    Object.assign(this.cam, opening ? this.bench : this.home);
+    if (opening) this.glide(this.home, feel.opening);
   }
   // Back to the overview, or from there out to the bench.
   overview() {
     const { home } = this, there = !this.following && Math.abs(Math.log(this.cam.dist / home.dist)) < 0.05;
     this.following = this.settling = false;
-    this.glide(there && this.map.box ? this.bench : home, feel.glide);
+    this.glide(there ? this.bench : home, feel.glide);
   }
   glide(to, seconds) { this.gliding = { from: { ...this.cam }, to, seconds, at: 0 }; }
   follow() { this.gliding = null; this.following = this.settling = true; }
@@ -36,7 +35,7 @@ export class CameraRig {
     this.settling = false; this.gliding = null;
     this.cam.yaw -= dx * feel.yawPerPixel; this.cam.pitch = clamp(this.cam.pitch + dy * feel.pitchPerPixel, feel.pitch);
   }
-  zoom(factor) { this.settling = false; this.gliding = null; this.cam.dist = clamp(this.cam.dist * factor, [feel.dist[0], this.farthest]); }
+  zoom(factor) { this.settling = false; this.gliding = null; this.cam.dist = clamp(this.cam.dist * factor, [feel.dist[0], feel.bench.dist]); }
   // The camera follows while the machine moves. Turning or zooming by hand takes over that part: swing says whether it may turn.
   steer(machine, moving, swing, seconds) {
     const { cam, view, gliding: g } = this;

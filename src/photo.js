@@ -18,7 +18,7 @@ export function createPhoto(renderer, scene, camera) {
   sun.target.position.set(MIDDLE, 8, MIDDLE);
   sun.shadow.mapSize.setScalar(Math.min(feel.shadowMap, renderer.capabilities.maxTextureSize));
   sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0004;
-  Object.assign(sun.shadow.camera, { left: -48, right: 48, bottom: -40, top: 40, near: 1, far: FAR * 2 });
+  Object.assign(sun.shadow.camera, { left: -60, right: 60, bottom: -52, top: 52, near: 1, far: FAR * 2 });
   scene.add(sun, sun.target, sky);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   // For the land's shaders, which light themselves.
@@ -62,10 +62,7 @@ export function createPhoto(renderer, scene, camera) {
     if (shared.most.value > 0) { run(soften, small); run(gather, soft); }
     run(print, null);
   }
-  // For a map in a box (see scenarios.js) the sun's shadows also cover the boards and the grass beside them.
-  function setting(box) {
-    const reach = box ? 60 : 48; light.sand.value = box ? 1 : 0; shared.floorY.value = box ? box.lawn : -1.2;
-    Object.assign(sun.shadow.camera, { left: -reach, right: reach, bottom: 8 - reach, top: reach - 8 }); sun.shadow.camera.updateProjectionMatrix();
-  }
+  // For a map: whether its ground is sand, and the height of the lawn around it. The sun's shadows cover the grass beside the land too.
+  function setting(sandy, lawn) { light.sand.value = sandy ? 1 : 0; shared.floorY.value = lawn; }
   return { settings, light, render, setting, warmSun: WARM.sun.clone().normalize() };
 }

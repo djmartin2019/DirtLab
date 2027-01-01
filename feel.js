@@ -81,7 +81,7 @@ export const FEEL = {
     halfFov: 0.42,     // radians, vertical
     pitch: [0.2, 1.45],
     dist: [14, 110],
-    bench: { dist: 205, pitch: 0.2, lens: 46, sharp: 3, lift: 26 }, // zoomed out past dist, on maps with a park: the view from a bench. sharp: times wider the sharp part gets. lift: metres above the sand it looks
+    bench: { dist: 205, pitch: 0.2, lens: 46, sharp: 3, lift: 26 }, // zoomed out past dist: the view from a bench. sharp: times wider the sharp part gets. lift: metres above the sand it looks
     opening: 5,        // seconds the first view takes to move in from the bench
     glide: 1.6,        // seconds C takes
     yawPerPixel: 0.006,

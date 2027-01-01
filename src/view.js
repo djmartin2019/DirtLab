@@ -6,7 +6,7 @@ import { stance, depthOf } from '../lens.js';
 import { createDozer } from './dozer.js';
 import { createExcavator } from './excavator.js';
 import { createGems } from './gems.js';
-import { createSandbox } from './sandbox.js';
+import { createGrounds } from './grounds.js';
 import { soilColor, surroundings } from './parts.js';
 import { createHand, createHoses } from './playthings.js';
 import { createDust } from './dust.js';
@@ -92,11 +92,11 @@ export function createView(canvas, sim, machines) {
 
   surroundings(renderer);
   const gems = createGems(scene);
-  const models = Object.fromEntries(Object.entries(machines).map(([id, m]) => [id, MODELS[id](scene, sim, m, light)])), dust = createDust(scene, sim, { px, ...light }), structures = createStructures(scene), park = createSandbox(scene, light, renderer), ghost = createStructures(scene, true);
+  const models = Object.fromEntries(Object.entries(machines).map(([id, m]) => [id, MODELS[id](scene, sim, m, light)])), dust = createDust(scene, sim, { px, ...light }), structures = createStructures(scene), grounds = createGrounds(scene, light, renderer), ghost = createStructures(scene, true);
 
-  const hand = createHand(scene), hoses = createHoses(scene, sim);
-  let box = null; // the sandbox the land is in, if it is in one
-  function dress(map) { box = map.box; dust.clear(); photo.setting(box); soilColor(!!box); park.show(box, photo.warmSun); } // what is around the land
+  const hand = createHand(scene), hoses = createHoses(scene, sim, grounds.height);
+  // What is around the land.
+  function dress(map) { dust.clear(); photo.setting(!!map.box, (map.box ?? map.lot).lawn); soilColor(!!map.box); grounds.show(map, photo.warmSun); hoses.forget(); }
 
   let seam; // the one in the texture
   function upload() {
@@ -131,16 +131,16 @@ export function createView(canvas, sim, machines) {
   let raised = 0; // extra pitch, to see the machine over a pit wall
   function look(seconds, overWalls, subject) { // subject: { x, z } of the ground to focus on
     const { on, lens } = photo.settings, w = canvas.clientWidth, h = canvas.clientHeight;
-    const s = stance(cam.dist, cam.pitch, on ? lens : THREE.MathUtils.radToDeg(FEEL.camera.halfFov * 2), !!box), dist = s.dist * Math.max(1, 1.15 / (w / h)), degrees = s.lens;
+    const s = stance(cam.dist, cam.pitch, on ? lens : THREE.MathUtils.radToDeg(FEEL.camera.halfFov * 2)), dist = s.dist * Math.max(1, 1.15 / (w / h)), degrees = s.lens;
     closer = s.dist / cam.dist;
-    const x = cam.x + (W / 2 - cam.x) * s.out, y = cam.y + FEEL.camera.bench.lift * s.out, z = cam.z + (W / 2 - cam.z) * s.out; // from the bench, the whole sandbox is the middle of the view
+    const x = cam.x + (W / 2 - cam.x) * s.out, y = cam.y + FEEL.camera.bench.lift * s.out, z = cam.z + (W / 2 - cam.z) * s.out; // from the bench, the whole lot is the middle of the view
     raised += ((overWalls ? clearPitch : abovePitch)(sim, { x, y, z, yaw: cam.yaw, pitch: s.pitch, dist }) - s.pitch - raised) * (1 - Math.exp(-FEEL.camera.follow.move * seconds));
     const ratio = Math.min(devicePixelRatio || 1, on ? FEEL.photo.pixels : 2);
     renderer.getSize(size);
     if (size.x !== w || size.y !== h || renderer.getPixelRatio() !== ratio) {
       renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
     }
-    camera.fov = degrees; camera.aspect = w / h; camera.near = Math.max(1, dist * 0.05); camera.far = dist + (box ? 1900 : 400); camera.updateProjectionMatrix();
+    camera.fov = degrees; camera.aspect = w / h; camera.near = Math.max(1, dist * 0.05); camera.far = dist + 1900; camera.updateProjectionMatrix();
     const pitch = s.pitch + raised, c = Math.cos(pitch);
     camera.position.set(x + Math.sin(cam.yaw) * c * dist, y + Math.sin(pitch) * dist, z + Math.cos(cam.yaw) * c * dist);
     camera.lookAt(x, y, z);
@@ -180,7 +180,7 @@ export function createView(canvas, sim, machines) {
   // Raise dust, smoke and crumbs for what has just happened. heard: from Ears in mix.js.
   function stir(seconds, heard) { dust.step(seconds, heard, machines, Object.fromEntries(Object.entries(models).map(([id, m]) => [id, m.stack()])), [hand.jet(), ...hoses.jets()].filter(Boolean)); }
   // Show a tool in the player's hand, or none: see Tool.hand in tools.js.
-  function hold(seconds, held) { hand.place(seconds, held, held && sim.heightAt(held.x, held.z), cam.yaw); park.taken(held?.prop); }
+  function hold(seconds, held) { hand.place(seconds, held, held && sim.heightAt(held.x, held.z), cam.yaw); grounds.taken(held?.prop); }
   // How far across the picture something is: -1 left, 1 right.
   function across({ x, y, z }) { mark.set(x, y, z).project(camera); return Math.max(-1, Math.min(1, mark.x)); }
 

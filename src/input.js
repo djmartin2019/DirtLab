@@ -115,7 +115,6 @@ export class Input {
     this.keeper.touch(performance.now());
   }
   showMap(map) {
-    $('parkhint').hidden = !map.box;
     this.map = map; this.view.dress(map); this.keeper.id = map.id; $('map').value = map.id; history.replaceState(null, '', '#' + map.id); say(map.hint); // the address remembers it
   }
   // Go to a map, as the player left it. The one being left is kept.

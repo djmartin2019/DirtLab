@@ -151,27 +151,37 @@ in vec3 l; in float id; out vec4 o; void main(){vec2 d=gl_PointCoord*2.-1.; floa
   float a=l.y*(1.-r)*(1.-r)*(.6+.8*noise(gl_PointCoord*4.+l.x*3.)); vec3 c=l.z>.5?vec3(.34,.33,.32):sand==1?vec3(.98,.93,.83):vec3(.82,.69,.53);
   o=vec4(develop(c*(1.05-.25*gl_PointCoord.y)),1)*a;}`;
 
-// ---------- the lawn around the Sandbox map. Far off it fades into the one the photograph has behind everything.
+// ---------- the lawn around the land: see grounds.js. Far off it fades into the one the photograph has behind everything.
+// kind: 1 for the bank cut at the edge of the land, and how worn the grass is.
 const farLawn = `vec3 turfAt(vec2 g){return mix(vec3(.135,.19,.055),vec3(.235,.275,.09),noise(g*.03)*.6+noise(g*.09)*.4);}
 `;
-export const lawnVertex = `precision highp float; in vec3 position; uniform mat4 projectionMatrix,viewMatrix; out vec3 p; void main(){p=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1);}`;
+export const lawnVertex = `precision highp float; in vec3 position,normal; in vec2 kind; uniform mat4 projectionMatrix,viewMatrix; out vec3 p,nrm; out vec2 k; void main(){p=position;nrm=normal;k=kind;gl_Position=projectionMatrix*viewMatrix*vec4(p,1);}`;
 export const lawnFragment = `precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
-in vec3 p; out vec4 o; uniform int photo; uniform sampler2DShadow shadowMap; uniform mat4 shadowMatrix; uniform vec3 cameraPosition; uniform sampler2D shade;
-${grain}${farLawn}void main(){
-  const float W=${(N - 1) * C}; vec2 off=max(-p.xz,p.xz-W); float out_=max(off.x,off.y);
-  if(out_<.2) discard; // the sand is in here
-  float far=length(p.xz-W*.5), near=clamp(90./distance(cameraPosition,p),0.,1.);
+in vec3 p,nrm; in vec2 k; out vec4 o; uniform int photo,sand; uniform vec3 sun; uniform vec2 turned; uniform sampler2DShadow shadowMap; uniform mat4 shadowMatrix; uniform vec3 cameraPosition; uniform sampler2D shade;
+${grain}${farLawn}${develop}void main(){
+  const float W=${(N - 1) * C}; vec2 off=max(-p.xz,p.xz-W), m=p.xz-W*.5; float out_=length(max(off,0.));
+  float far=length(m), near=clamp(90./distance(cameraPosition,p),0.,1.); vec3 n=normalize(nrm);
+  float l=1.-.85*(sand==1?1.:smoothstep(1.,24.,out_+(noise(p.xz*.12)-.5)*14.))*texture(shade,m/${SHADE.toFixed(1)}+.5).r; // trees do not shade the land, so beside it their shade thins out
+  if(photo==1){
+    vec3 s=(shadowMatrix*vec4(p+n*.12,1)).xyz;
+    if(all(greaterThan(s,vec3(0)))&&all(lessThan(s,vec3(1)))){ float q=0.; for(int i=0;i<4;i++) q+=texture(shadowMap,vec3(s.xy+(vec2(i%2,i/2)-.5)*.0005,s.z-.0008)); l=min(l,q/4.); }
+  }
+  float lit=max(dot(n,sun),0.)*l; vec3 glow=photo==1?vec3(.46,.50,.58)*(.6+.4*n.y)+vec3(1.16,1.,.78)*lit:vec3(.42,.48,.58)*(.65+.35*n.y)+vec3(1.12,1.02,.84)*lit*.95;
+  if(k.x>.5){ // earth, where the land has been dug away from the lawn
+    float bed=noise(vec2((p.x+p.z)*.8,p.y*5.)); o=vec4(develop(pow((photo==1?vec3(.45,.33,.25):vec3(.55,.30,.16))*(.7+.3*bed+.1*sin(p.y*7.+bed*2.))*glow,vec3(.95))),1); return; }
   vec3 c=turfAt(p.xz);
   c*=1.+near*(noise(p.xz*3.)*.9+noise(p.xz*vec2(9.,7.))*.9-.85);
-  c=mix(c,vec3(.56,.47,.31),smoothstep(.45,.75,noise(p.xz*.8)*.55+noise(p.xz*3.1)*.3+.35*(1.-out_/7.))*smoothstep(7.,1.,out_)*.8); // sand kicked over the edge
-  float way=abs(p.z+215.+38.*sin(p.x*.0085+.6)), edge=noise(p.xz*.35)*3.; // a worn path, past the swings
+  if(sand==1) c=mix(c,vec3(.56,.47,.31),smoothstep(.45,.75,noise(p.xz*.8)*.55+noise(p.xz*3.1)*.3+.35*(1.-out_/7.))*smoothstep(7.,1.,out_)*.8); // sand kicked over the edge
+  vec2 g=mat2(turned.x,turned.y,-turned.y,turned.x)*m+W*.5; // the park's own directions
+  float way=abs(g.y+215.+38.*sin(g.x*.0085+.6)), edge=noise(p.xz*.35)*3.; // a worn path, past the swings
   c=mix(c,vec3(.36,.29,.19)*(.8+.4*noise(p.xz*1.3)),1.-smoothstep(11.,15.,way+edge));
-  float l=1.-.85*texture(shade,(p.xz-W*.5)/${SHADE.toFixed(1)}+.5).r;
-  if(photo==1){
-    vec3 s=(shadowMatrix*vec4(p,1)).xyz;
-    if(all(greaterThan(s,vec3(0)))&&all(lessThan(s,vec3(1)))){ float m=0.; for(int i=0;i<4;i++) m+=texture(shadowMap,vec3(s.xy+(vec2(i%2,i/2)-.5)*.0005,s.z-.0008)); l=min(l,m/4.); }
-    c*=mix(vec3(.30,.34,.42),vec3(1),l);
-  } else c=pow(c*1.5*mix(.5,1.,l),vec3(1./2.2));
+  if(sand==1){ vec2 d=p.xz-vec2(-135.,-45.); c=mix(c,vec3(.27,.19,.12)*(.75+.5*noise(p.xz*.6)),1.-smoothstep(26.,34.,length(d*vec2(1.,.9))+noise(p.xz*.13)*12.)); } // a dirt lot, over there
+  float slope=mix(1.,max(dot(n,sun),0.)/sun.y,smoothstep(1.,.98,n.y));
+  if(photo==1) c*=mix(vec3(.30,.34,.42),vec3(1),l*slope); else c=pow(c*1.5*mix(.5,1.,l*slope),vec3(1./2.2));
+  if(sand==0&&out_<34.){ // beside a dirt lot it is the same grass as on the land, and worn where that is
+    float v=noise(p.xz*5.)*.6+noise(p.xz*17.)*.4, bare=smoothstep(.3,.6,k.y+(noise(p.xz*.5)-.5)*.5+(noise(p.xz*2.1)-.5)*.25);
+    vec3 own=mix(photo==1?vec3(.40,.46,.27):vec3(.40,.56,.20),photo==1?vec3(.50,.44,.37):vec3(.55,.42,.28),bare)*(.82+.36*v);
+    c=mix(develop(pow(own*glow,vec3(.88))),c,smoothstep(3.,34.,out_+(noise(p.xz*.2)-.5)*10.)*(1.-bare)); }
   float a=1.-smoothstep(700.,1500.,far); o=vec4(c*a,a);
 }`;
 

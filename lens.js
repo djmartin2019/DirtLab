@@ -11,10 +11,10 @@ export const standBack = degrees => Math.tan(camera.halfFov) / Math.tan(degrees 
 const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const outward = dist => ease(Math.log(dist / camera.dist[1]) / Math.log(camera.bench.dist / camera.dist[1]));
 
-// Where to stand, and with which lens, for a zoom: { lens, pitch, dist, out }. Past the usual range, on maps with a
-// park, the lens widens and the camera comes down to the height of somebody's head, so the park comes into view.
-export function stance(zoom, pitch, lens, park) {
-  const out = park ? outward(zoom) : 0, { bench } = camera, wide = lens + (bench.lens - lens) * out;
+// Where to stand, and with which lens, for a zoom: { lens, pitch, dist, out }. Past the usual range
+// the lens widens and the camera comes down to the height of somebody's head, so the park comes into view.
+export function stance(zoom, pitch, lens) {
+  const out = outward(zoom), { bench } = camera, wide = lens + (bench.lens - lens) * out;
   return { out, lens: wide, pitch: pitch + (bench.pitch + (pitch - camera.start.pitch) * 0.25 - pitch) * out, dist: zoom * standBack(wide) };
 }
 

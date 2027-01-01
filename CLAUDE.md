@@ -28,6 +28,7 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 - `camera.js`: where the camera may look from: over pit walls and silos, and never from underground. Also the path of a glide. No DOM.
 - `lens.js`: where the camera stands for each zoom and lens, and how blurred each depth is. No DOM. The blur shader repeats `blurAt()`.
 - `mix.js`: what there is to hear and how loud it is at each zoom. `Ears` only reads the sim and the machines. No DOM, no sound.
+- `lot.js`: how the lawn lies around a dirt lot. It meets the land at the edge of the map as it was built, and levels out. No DOM.
 - `hose.js`: where the garden hose that feeds a spring lies. No DOM.
 - `feel.js`: every feel value and slider range. Plain data.
 - `src/`: the page. It reads simulation state and changes it only through methods (`dig`, `dump`, `water.pour`, `build`, `setTune`, `save`, `load`). It never writes to the arrays.
@@ -37,10 +38,10 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
   - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders), `prompt.js` (the button over a silo).
   - `sound.js`: every sound, made from oscillators and noise. No recordings. `createDesk()` also takes an offline context, so levels can be measured without speakers.
-  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `sandbox.js` (the boards, lawn and toys around the Sandbox map), `park.js` (the trees and playground beyond it), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share (toy materials, rounded parts, rams and tracks), `heap.js` for the soil they carry, `dust.js` for dust, exhaust, loose crumbs and water drops, `playthings.js` for the spade, bucket, watering can, hose and left-behind toys, `structures.js`, `gems.js`.
+  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `grounds.js` (the lawn and everything else around the land), `sandbox.js` (the timber frame), `park.js` (the trees and playground), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share (toy materials, rounded parts, rams and tracks), `heap.js` for the soil they carry, `dust.js` for dust, exhaust, loose crumbs and water drops, `playthings.js` for the spade, bucket, watering can, hose and left-behind toys, `structures.js`, `gems.js`.
   - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`, a voice in `sound.js` and a `stack()` on its model for the exhaust. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`, `hose.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`, `hose.test.js`, `lot.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -52,12 +53,12 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 Toy bodies, real work. The game is a summer afternoon at the park in the late 1990s, and the machines are toys doing real work. They never turn into real ones.
 
 - If it could not be found at a park or built from toys, it does not go in. Simple shapes, believable materials and light. Strong colour belongs to toys, and the land stays muted.
-- Sandbox is the first map: `box` in its entry in `scenarios.js` gives the heights of the lawn and the boards, makes the ground sand and turns on the park. It is scenery only, never in the sim or in saves. The other maps are dirt lots in the same park and keep their grass and dirt.
+- Every map is somewhere in the same park. Sandbox is the first: `box` in its entry in `scenarios.js` gives the heights of the lawn and the boards, and makes the ground sand. The others are dirt lots: `lot` gives the height of the lawn and how far the park is turned round it. Lots keep their grass and dirt. All of this is scenery only, never in the sim or in saves.
 - The park is 1:25, so 1 m in the sim is 4 cm there.
 - The machines are pressed steel and plastic: thick rounded panels, screws, chipped edges, soil in the tracks, and rams that really slide. `Moulding` in `parts.js` merges each rigid piece into one mesh per material. Their finish is `FEEL.toys`. The models are only drawn: `HULL` and the sizes in `feel.js` decide what they bump into, so keep the two close.
 - No children and no workers for now. No real brand names, logos or copied models.
 - V switches between the photo look and the plain one. The photo look is a long lens, blur by depth, and one low sun whose shadow map covers land, machines and structures. The plain look keeps its old lens and shadows.
-- The zoom is one continuous move. Past `camera.dist`, on maps with a `box`, `stance()` in `lens.js` widens the lens and lowers the camera to somebody's head height at the bench. The page opens there and moves in. Nothing may cut or pop along the way.
+- The zoom is one continuous move. Past `camera.dist`, `stance()` in `lens.js` widens the lens and lowers the camera to somebody's head height at the bench. The page opens there and moves in. Nothing may cut or pop along the way.
 - `cam.dist` is the zoom in the plain lens's terms. `view.look()` moves the camera back to suit the lens, so changing lens never changes how big things look.
 - Nothing within `FEEL.photo.sharp` of the focus is blurred. Keep that longer than the excavator's reach.
 - The land's shaders pick colours as they look on screen, and `develop()` turns them into linear light for the photo look.
@@ -99,6 +100,8 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 - The dozer ignores water, and loose soil does not slow it. Only the blade and tracks move soil. The hull rests on the ground at eight corner points, so sharp ground can still poke through between them.
 - The blade cuts clay as easily as dirt. The dozer drives through marbles, and nothing can pick them up yet.
 - The excavator's arm passes through machines and structures. Digging and carrying put no force on it, so it never tips from a load.
+- The lawn outside never changes. Digging at the edge of a lot shows a cut bank under it, and soil or water piled there can stand above it, as if against glass.
+- Trees shade the lawn but not the land, so their shade thins out toward a lot.
 - In the Sandbox, soil piled against the border can stand higher than the boards, as if against glass.
 - Machines are round when they bump into each other. The blade is not included.
 - Saves are one per map, in this browser only. If a map is open in two tabs, the last to save wins. Changing what `save()` returns breaks old saves: raise `FORMAT` in `src/keeper.js`, which drops them. A saved map does not pick up later changes to its `build()`.

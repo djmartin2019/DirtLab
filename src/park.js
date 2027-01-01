@@ -79,27 +79,37 @@ function bench(pile, place) {
   for (const x of [-62, 62]) { pile.box([x, 21, -20], [6, 46, 6], IRON, place); pile.box([x, 21, 16], [6, 46, 6], IRON, place); pile.box([x, 70, -31], [6, 56, 5], IRON, place, -0.2); }
 }
 
-// lawn: its height. Returns { mesh, lawn sizes }. All places are centimetres from the middle of the sandbox, and -z is away from the bench the player looks from.
-export function createPark(lawn) {
-  const pile = new Pile();
-  const at = (x, z, turn = 0) => new THREE.Matrix4().compose(new THREE.Vector3(MID + x * CM, lawn, MID + z * CM), new THREE.Quaternion().setFromAxisAngle(Y, turn), new THREE.Vector3(CM, CM, CM));
+// The park, standing on height 0 and centred on the land, so that a map can turn it. All places are centimetres from the
+// middle of the land, and -z is away from the bench the player looks from.
+// Its `elsewhere` is the sandbox, seen from the other maps.
+export function createPark() {
+  const at = (x, z, turn = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x * CM, 0, z * CM), new THREE.Quaternion().setFromAxisAngle(Y, turn), new THREE.Vector3(CM, CM, CM));
+  const solid = pile => { const m = new THREE.Mesh(mergeGeometries(pile.parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.renderOrder = 2; m.frustumCulled = false; return m; };
+  const pile = new Pile(), group = new THREE.Group();
   swings(pile, at(-330, -480, 0.35)); slide(pile, at(330, -470, -0.5)); bench(pile, at(-40, -760, 0.1));
   const trees = [[-900, -900], [-420, -1250], [60, -1500], [560, -1180], [980, -760], [1350, -1350], [-1400, -1500], [-1250, -250], [1300, 60], [-950, 700], [1050, 900], [300, -2000], [-700, -2100], [1000, -2200]];
   trees.forEach(([x, z], i) => tree(pile, at(x, z, i), i * 17 + 3));
-  const mesh = new THREE.Mesh(mergeGeometries(pile.parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
-  mesh.renderOrder = 2; mesh.frustumCulled = false;
-  return mesh;
+  const box = new Pile(), place = at(-640, -130, 0.4);
+  box.box([0, 9, 0], [256, 2, 256], 0xd9c7a0, place); box.add(new THREE.ConeGeometry(38, 20, 20), 0xd9c7a0, at(-660, -140).multiply(new THREE.Matrix4().makeTranslation(0, 18, 0)));
+  for (const s of [-1, 1]) { box.box([0, 9, s * 130], [272, 20, 6], 0x86684a, place); box.box([s * 130, 9, 0], [6, 20, 256], 0x86684a, place); }
+  box.bar([60, 10, 40], [60, 30, 40], 8, 0xd8372a, place, 11, 16);
+  group.add(solid(pile)); group.elsewhere = solid(box); group.add(group.elsewhere);
+  group.position.set(MID, 0, MID);
+  return group;
 }
 
-// A picture of where the park's shadows fall on the lawn, taken once: it never moves, and it is far too wide for the
+// Takes a picture of where the park's shadows fall on the lawn, for each map it is turned for. It is far too wide for the
 // shadow map that the machines use. sun: toward it, one metre long.
-export function shadePark(renderer, mesh, lawn, sun) {
-  const target = new THREE.WebGLRenderTarget(2048, 2048, { depthBuffer: false });
-  const flat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, depthTest: false, uniforms: { sun: { value: sun }, lawn: { value: lawn } },
-    vertexShader: `precision highp float; in vec3 position; uniform vec3 sun; uniform float lawn; void main(){ vec2 g=position.xz-sun.xz/sun.y*(position.y-lawn); gl_Position=vec4((g-${MID.toFixed(3)})/${(SHADE / 2).toFixed(1)},0,1); }`,
+export function createShade(renderer) {
+  const target = new THREE.WebGLRenderTarget(2048, 2048, { depthBuffer: false }), sunny = { value: null }, level = { value: 0 };
+  const flat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, depthTest: false, uniforms: { sun: sunny, level },
+    vertexShader: `precision highp float; in vec3 position; uniform mat4 modelMatrix; uniform vec3 sun; uniform float level; void main(){ vec3 p=(modelMatrix*vec4(position,1)).xyz; vec2 g=p.xz-sun.xz/sun.y*(p.y-level); gl_Position=vec4((g-${MID.toFixed(3)})/${(SHADE / 2).toFixed(1)},0,1); }`,
     fragmentShader: 'precision highp float; out vec4 o; void main(){o=vec4(1);}' });
-  const copy = new THREE.Mesh(mesh.geometry, flat); copy.frustumCulled = false;
-  const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); renderer.clear(); renderer.render(new THREE.Scene().add(copy), new THREE.Camera()); renderer.setRenderTarget(was);
-  flat.dispose();
-  return target.texture;
+  return (park, lawn, sun) => {
+    sunny.value = sun; level.value = lawn;
+    const room = new THREE.Scene();
+    for (const m of park.children) if (m.visible) { const copy = new THREE.Mesh(m.geometry, flat); copy.frustumCulled = false; copy.matrixAutoUpdate = false; copy.matrix.copy(m.matrixWorld); room.add(copy); }
+    const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); renderer.clear(); renderer.render(room, new THREE.Camera()); renderer.setRenderTarget(was);
+    return target.texture;
+  };
 }

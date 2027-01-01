@@ -37,6 +37,8 @@ Then open the address it prints, usually <http://localhost:5173>.
 
 ## Eight places to dig
 
+All in the same park.
+
 | Map | What's there |
 |---|---|
 | **Sandbox** | A sandbox in the park, with a timber edge and sand to dig. |
@@ -59,7 +61,7 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | `W` `A` `S` `D` | Drive |
 | `X` | Switch between bulldozer and excavator |
 | `T` | Flip back onto the tracks |
-| `C` | Overview camera. Press it again in the Sandbox to see the park |
+| `C` | Overview camera. Press it again to see the whole park |
 | `V` | Switch between the photo look and the plain one |
 | `M` | Sound on or off |
 | `G` | Open or close the silo you point at |
