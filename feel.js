@@ -69,6 +69,13 @@ export const FEEL = {
   },
   // The machines' finish, 0 to 1. gloss: how polished the enamel is. chips: paint worn off the edges. sand: soil clinging on.
   toys: { gloss: 0.68, chips: 0.4, sand: 0.6 },
+  // Loudness, 0 to 1. parkOnJob, workFromBench: what is left of each at the far end of the zoom.
+  sound: { volume: 0.7, parkOnJob: 0.16, workFromBench: 0.12,
+    birds: 0.5, breeze: 0.4, insects: 0.16, mower: 0.16,
+    engine: 0.5, rams: 0.16, tracks: 0.3, soil: 0.5, water: 0.5, belt: 0.05,
+    other: 0.45 },     // share of its sound the machine you are not in makes
+  // What flies about. Only drawn: none of it is soil, so none of it is in the books. 1 is normal, 0 is none.
+  air: { dust: 1, exhaust: 1, crumbs: 1, wind: { x: 0.5, z: 0.25 } }, // wind: m/s
   camera: {
     start: { x: 31, y: 3, z: 31, yaw: 0.35, pitch: 0.78, dist: 62 },
     halfFov: 0.42,     // radians, vertical
@@ -113,4 +120,6 @@ export const RANGES = {
   swingRate: [0.5, 4, 0.1],
   lens: [12, 48, 1],
   blur: [0, 2, 0.05],
+  volume: [0, 1, 0.05],
+  dust: [0, 3, 0.1],
 };

@@ -27,6 +27,7 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 - `kit.js`: the pieces players can place, and the rules for where they fit and what they snap to. `plan()` returns the parts, `sim.build()` adds them under one group number and `sim.demolish()` takes that group away. Pieces that came with the map have no group and stay.
 - `camera.js`: where the camera may look from: over pit walls and silos, and never from underground. Also the path of a glide. No DOM.
 - `lens.js`: where the camera stands for each zoom and lens, and how blurred each depth is. No DOM. The blur shader repeats `blurAt()`.
+- `mix.js`: what there is to hear and how loud it is at each zoom. `Ears` only reads the sim and the machines. No DOM, no sound.
 - `feel.js`: every feel value and slider range. Plain data.
 - `src/`: the page. It reads simulation state and changes it only through methods (`dig`, `dump`, `water.pour`, `build`, `setTune`, `save`, `load`). It never writes to the arrays.
   - `main.js`: starts everything and runs the loop.
@@ -34,10 +35,11 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `tools.js` and `build.js`: a class for each tool in the bar.
   - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
   - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders), `prompt.js` (the button over a silo).
-  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `sandbox.js` (the boards, lawn and toys around the Sandbox map), `park.js` (the trees and playground beyond it), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share (toy materials, rounded parts, rams and tracks), `heap.js` for the soil they carry, `structures.js`, `gems.js`.
-  - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`. If it holds soil, that goes in `soil()`.
+  - `sound.js`: every sound, made from oscillators and noise. No recordings. `createDesk()` also takes an offline context, so levels can be measured without speakers.
+  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `sandbox.js` (the boards, lawn and toys around the Sandbox map), `park.js` (the trees and playground beyond it), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share (toy materials, rounded parts, rams and tracks), `heap.js` for the soil they carry, `dust.js` for dust, exhaust and loose crumbs, `structures.js`, `gems.js`.
+  - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`, a voice in `sound.js` and a `stack()` on its model for the exhaust. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`, `gate.test.js`, `mix.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
@@ -81,6 +83,7 @@ Toy bodies, real work. The game is a summer afternoon at the park in the late 19
 
 ## Known simplifications
 
+- Dust, exhaust and the crumbs that tumble off a blade or bucket are only drawn. They are not soil and not in the books. Falling soil (`sim.parcels`) is, and each parcel is drawn as a handful of crumbs.
 - It is a heightmap, so there are no tunnels or overhangs. That was a deliberate trade.
 - Digging does not make soil swell. Real soil gains roughly 10 to 40% in volume when loosened. If this is added, reconcile mass, not volume.
 - Soil on the blade is a number, not a shape. The blade does not hold back water.

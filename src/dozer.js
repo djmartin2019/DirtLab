@@ -86,5 +86,6 @@ export function createDozer(scene, sim, dozer, light) {
       ram(root, body.worldToLocal(blade.localToWorld(target.set(-0.24, b.height * 0.72, side * Math.min(0.62, b.width / 2 - 0.15)))));
     }
   }
-  return { place };
+  const mouth = new THREE.Vector3();
+  return { place, stack: () => body.localToWorld(mouth.set(0.95, 1.7, 0.32)) }; // stack: where the exhaust comes out
 }

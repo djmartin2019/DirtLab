@@ -83,5 +83,6 @@ export function createExcavator(scene, sim, excavator, light) {
     curler(on(lower, p, 0.75, 0.42), on(bucket, q, 0.3, -0.12));
     soil.visible = full > 0.02; soil.position.y = floor + 0.08 + full * (deep - 0.12); soil.scale.y = 0.06 + full * 0.34; // levels up, and heaps over the rim
   }
-  return { place };
+  const mouth = new THREE.Vector3();
+  return { place, stack: () => house.localToWorld(mouth.set(-1.25, 1.98, -0.6)) }; // stack: where the exhaust comes out
 }

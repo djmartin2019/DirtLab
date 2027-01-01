@@ -24,6 +24,7 @@ export class Sim extends Ground {
     this.machines = [];   // a Conveyor for each belt among them
     this.silos = [];      // a Silo for each silo
     this.ticks = 0;
+    this.sliding = 0;     // m3 that slid in the last tick, for the sound. Nothing here depends on it, so it is not saved
     this.seed = 1;
     this.tune = {};
     for (const k in FEEL.sim) this.setTune(k, FEEL.sim[k]);
@@ -137,7 +138,8 @@ export class Sim extends Ground {
     for (const m of this.machines) m.step();
     for (const o of this.silos) o.step();
     if (this.parcels.length) this.fall();
-    if (this.awake) this.awake = this.slump(this.ticks & 1) > 1e-5;
+    this.sliding = 0;
+    if (this.awake) { const slid = this.slump(this.ticks & 1); this.awake = slid > 1e-5; this.sliding = slid * AREA; }
     this.water.step();
   }
 

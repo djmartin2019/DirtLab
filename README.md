@@ -61,6 +61,7 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | `T` | Flip back onto the tracks |
 | `C` | Overview camera. Press it again in the Sandbox to see the park |
 | `V` | Switch between the photo look and the plain one |
+| `M` | Sound on or off |
 | `G` | Open or close the silo you point at |
 | `Ctrl`/`Cmd` + `Z` | Undo |
 

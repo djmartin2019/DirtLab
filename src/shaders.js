@@ -124,12 +124,31 @@ ${grain}${sunshine}void main(){
   o=vec4(develop(pow(c,vec3(.88))),1);
 }`;
 
-export const soilVertex = common + `
-in vec3 position; uniform float px; void main(){gl_Position=projectionMatrix*viewMatrix*vec4(position,1);gl_PointSize=px/gl_Position.w;}`;
-
+// Falling soil. Each parcel the sim drops is drawn as a loose handful of crumbs, more of them for a bigger one.
+// px: pixels across something 0.3 m wide, one metre from the lens.
+export const HANDFUL = 30;
+export const soilVertex = common + grain + `
+in vec3 position; in float vol; uniform float px; out float tint;
+void main(){
+  vec2 s=position.xz*7.3+float(gl_VertexID)*vec2(.731,1.137); // where a parcel is from above never changes, so its crumbs keep their places
+  vec3 r=vec3(hash(s),hash(s+3.1),hash(s+7.7))*2.-1.; float wide=.16+.55*pow(vol,.3333), many=8.+vol*260.;
+  tint=hash(s+5.3); gl_Position=projectionMatrix*viewMatrix*vec4(position+r*vec3(wide,wide*1.5,wide),1);
+  float size=float(gl_VertexID)<many?mix(.05,.17,tint*tint)*(.8+.5*min(1.,vol*8.)):0.; if(size==0.) gl_Position=vec4(2,2,2,1);
+  gl_PointSize=max(1.,px/.3*size/gl_Position.w);}`;
+export const crumbVertex = common + `
+in vec3 position,look; uniform float px; out float tint; void main(){tint=fract(float(gl_VertexID)*.37)*.9-.95; // darker than falling soil: fresh from underneath
+  gl_Position=projectionMatrix*viewMatrix*vec4(position,1);gl_PointSize=max(1.,px/.3*look.x/gl_Position.w);}`;
 export const soilFragment = common + develop + `
-out vec4 o; void main(){vec2 d=gl_PointCoord-.5; if(dot(d,d)>.25)discard; o=vec4(develop((sand==1?vec3(.83,.78,.68):photo==1?vec3(.67,.52,.36):vec3(.72,.46,.26))*(1.1-gl_PointCoord.y*.5)),1);}`;
+in float tint; out vec4 o; void main(){vec2 d=gl_PointCoord-.5; if(dot(d,d)>.25)discard;
+  float lit=clamp(.62-d.y*.9-d.x*.35,0.,1.); o=vec4(develop((sand==1?vec3(.83,.78,.68):photo==1?vec3(.67,.52,.36):vec3(.72,.46,.26))*(.45+.62*lit)*(.82+.3*tint)),1);}`;
 
+// Dust and exhaust: soft round puffs. look: size in metres, strength, and 1 for smoke.
+export const puffVertex = common + `
+in vec3 position,look; uniform float px; out vec3 l; out float id; void main(){l=look;id=float(gl_VertexID);gl_Position=projectionMatrix*viewMatrix*vec4(position,1);gl_PointSize=px/.3*look.x/gl_Position.w;}`;
+export const puffFragment = common + grain + develop + `
+in vec3 l; in float id; out vec4 o; void main(){vec2 d=gl_PointCoord*2.-1.; float r=dot(d,d); if(r>1.)discard;
+  float a=l.y*(1.-r)*(1.-r)*(.6+.8*noise(gl_PointCoord*4.+l.x*3.)); vec3 c=l.z>.5?vec3(.34,.33,.32):sand==1?vec3(.98,.93,.83):vec3(.82,.69,.53);
+  o=vec4(develop(c*(1.05-.25*gl_PointCoord.y)),1)*a;}`;
 
 // ---------- the lawn around the Sandbox map. Far off it fades into the one the photograph has behind everything.
 const farLawn = `vec3 turfAt(vec2 g){return mix(vec3(.135,.19,.055),vec3(.235,.275,.09),noise(g*.03)*.6+noise(g*.09)*.4);}

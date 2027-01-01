@@ -62,6 +62,12 @@ export class Input {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.keeper.leave(); });
     addEventListener('pagehide', () => this.keeper.leave());
   }
+  wireSound(sound) {
+    const show = () => { $('sound').textContent = sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound.on); };
+    const flip = this.keys.m = () => { sound.toggle(); show(); };
+    $('sound').onclick = () => { flip(); $('sound').blur(); };
+    show();
+  }
   keydown(e) {
     if (e.target.closest?.('.lil-gui')) return; // typing a number in the tuning panel
     if (e.target.tagName === 'SELECT' && e.key.length === 1) { e.preventDefault(); e.target.blur(); } // letters drive; they must not pick from a list
