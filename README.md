@@ -47,7 +47,7 @@ All in the same park.
 
 | Map | What's there |
 |---|---|
-| **Sandbox** | A sandbox in the park, with a timber edge and sand to dig. |
+| **Sandbox** | A sandbox in the park, with a timber edge, sand to dig, and a hose somebody left by a hole. |
 | **Pond and pit** | A pond on a hill, a pit below, and one bank between them. |
 | **Hillside** | A long slope with a track up it, and room to cut your own. |
 | **Ravine** | A stream in a gully. Ford it, fill it or block it. |
@@ -70,7 +70,7 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | `C` | Overview camera. Press it again to see the whole park |
 | `V` | Switch between the photo look and the plain one |
 | `M` | Sound on or off |
-| `G` | Open or close the silo you point at |
+| `G` | Open or close the silo you point at, or turn a hose on or off |
 | `Ctrl`/`Cmd` + `Z` | Undo |
 
 | Input | Excavator |
@@ -89,7 +89,7 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | `B` | Change blade: straight, U, angled or trencher |
 | `Q` | Swing the angled blade to the other side |
 
-The **Dig**, **Dump** and **Water** tools work straight from the pointer, with no machine needed. **Build** places ramps, bridges, conveyors and silos, and `E` turns them. These tools and the excavator's bucket also work by touch, but driving needs a keyboard.
+The **Dig**, **Dump** and **Water** tools work straight from the pointer, with no machine needed. **Build** places ramps, bridges, conveyors and silos, and `E` turns them. It also has a **hose** that runs while you dig, and a **drain** to let the water out. **Move** picks up a machine, a hose or anything you built. Drag it where you want it, and press `E` to turn it. These tools and the excavator's bucket also work by touch, but driving needs a keyboard.
 
 ![The game screen, with the excavator carrying a full bucket beside the dump truck](docs/screenshots/interface.jpg)
 
@@ -110,4 +110,4 @@ Want to change how it feels? Digging speed, blade sizes, engine power and camera
 
 ## Where it's going
 
-Dirt Lab is an early experiment, built in small steps that can each be played. The long-term goal is a construction sim with more machines and bigger places to use them. Your world is saved in your browser as you play, one for each map, so you can close the page and come back to it. Pressing Reset twice starts a map over.
+Dirt Lab is an early experiment, built in small steps that can each be played. Water comes next: things that float, pipes, gates and a water wheel. The order of work is in [`ROADMAP.md`](ROADMAP.md). Your world is saved in your browser as you play, one for each map, so you can close the page and come back to it. Pressing Reset twice starts a map over.

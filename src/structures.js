@@ -1,6 +1,7 @@
 // Draws the sim's structures. Rebuilt only when the list changes, which is when the map does.
 import * as THREE from 'three';
 import { beltHeap, heapMaterial, siloHeap } from './heap.js';
+import { HOSE, hosePath } from '../hose.js';
 import { deckCorners, beltPoint, strips } from '../structures.js';
 
 const STEEL = 0x8b9097, FRAME = 0xd2452d, POST = 0x5c6067, RUBBER = 0x24262a;
@@ -68,8 +69,22 @@ export function createStructures(scene, light = null) {
     const door = add(group, new THREE.BoxGeometry(s.l * 0.62, 0.08, s.w * 0.62).translate(0, 0, 0), mats.frame);
     bins[bins.length - 1].door = door;
   }
+  // A round grating in a plastic rim, which sinks with the ground under it.
+  let drains = [];
+  function drawDrain(p) {
+    const g = new THREE.Group(); group.add(g); drains.push({ p, g });
+    add(g, new THREE.CylinderGeometry(p.r * 0.95, p.r * 0.95, 0.04, 32).translate(0, 0.03, 0), mats.rubber);
+    add(g, new THREE.TorusGeometry(p.r, 0.13, 10, 40).rotateX(Math.PI / 2).translate(0, 0.08, 0), mats.frame);
+    for (let x = -3; x <= 3; x++) { const at = x * p.r / 4; add(g, new THREE.BoxGeometry(0.11, 0.08, 2 * Math.sqrt(p.r * p.r - at * at)).translate(at, 0.1, 0), mats.steel); }
+  }
+  // Only for a preview. A real one is drawn by createHoses() in playthings.js.
+  function drawHose(p, sim) {
+    add(group, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hosePath(sim, sim.water.springs.find(s => p.group && s.group === p.group) ?? p).map(q => new THREE.Vector3(q.x, q.y, q.z))), 120, HOSE, 8), mats.frame);
+    add(group, new THREE.TorusGeometry(p.r, 0.1, 8, 32).rotateX(Math.PI / 2).translate(p.x, sim.heightAt(p.x, p.z) + 0.15, p.z), mats.frame);
+  }
   const spot = new THREE.Vector3(), size = new THREE.Vector3(), pose = new THREE.Matrix4();
   function run(sim) {
+    for (const { p, g } of drains) g.position.set(p.x, sim.water?.drains.find(d => d.x === p.x && d.z === p.z)?.y ?? p.y, p.z);
     for (const { s, index, level, gauge, door } of bins) {
       const o = sim.silos[index], h = o.held / (s.l * s.w); // level sides: the height is the volume held
       level.visible = gauge.visible = h > 0.01;
@@ -96,22 +111,24 @@ export function createStructures(scene, light = null) {
     run(sim);
   }
   function rebuild(sim) {
-    shown = sim.structures; running = []; bins = [];
+    shown = sim.structures; running = []; bins = []; drains = [];
     group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); group.clear();
     for (const s of shown) {
       if (s.kind === 'deck') drawDeck(s);
       else if (s.kind === 'belt') drawBelt(s, running.length);
       else if (s.kind === 'silo') drawSilo(s, bins.length);
+      else if (s.kind === 'drain') drawDrain(s);
+      else if (s.kind === 'hose') { if (ghost) drawHose(s, sim.land); }
       else add(group, new THREE.BoxGeometry(s.long, s.top - s.bottom, s.size).translate(s.x, (s.top + s.bottom) / 2, s.z), mats.post);
     }
   }
   // Show some pieces that are not in the sim, all in one colour. No pieces hides it.
   let preview = null;
-  function show(pieces, color) {
+  function show(pieces, color, land) { // land: the sim, for what lies on the ground
     group.visible = !!pieces;
     if (!pieces) return;
     for (const k in mats) mats[k].color.set(color);
-    if (!preview || preview.structures !== pieces) preview = { structures: pieces,
+    if (!preview || preview.structures !== pieces) preview = { structures: pieces, land,
       machines: pieces.filter(p => p.kind === 'belt').map(b => ({ slots: Array(Math.round(b.length / 0.5)).fill(0), phase: 0 })),
       silos: pieces.filter(p => p.kind === 'silo').map(() => ({ held: 0, open: false })) };
     place(preview);

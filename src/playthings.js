@@ -104,9 +104,8 @@ export function createHand(scene) {
 // ---------- a garden hose for each spring, lying on whatever the ground is now
 // outside(x, z): height of the lawn beyond the map, where the hose comes from.
 export function createHoses(scene, sim, outside) {
-  let hoses = [], count = 0;
-  const key = list => list.map(p => `${p.x},${p.z}`).join(), nozzle = () => new Moulding().round(BRASS, [0.3, 0, 0], 0.36, 0.9, 'x').round(BRASS, [0.95, 0, 0], 0.25, 0.6, 'x').round(GREEN, [-0.25, 0, 0], 0.42, 0.4, 'x').bake(new THREE.Group());
-  let known = '';
+  let hoses = [], count = 0, stale = true;
+  const nozzle = () => new Moulding().round(BRASS, [0.3, 0, 0], 0.36, 0.9, 'x').round(BRASS, [0.95, 0, 0], 0.25, 0.6, 'x').round(GREEN, [-0.25, 0, 0], 0.42, 0.4, 'x').bake(new THREE.Group());
   const X = new THREE.Vector3(1, 0, 0), way = new THREE.Vector3();
   function lay(h) {
     const path = hosePath(sim, h.spring).map(p => ({ ...p, y: Math.max(p.y, sim.heightAt(p.x, p.z) + depthAt(p.x, p.z) + HOSE * 0.5) })); // it floats
@@ -123,16 +122,19 @@ export function createHoses(scene, sim, outside) {
   const depthAt = (x, z) => sim.water.depth[Math.round(z * 4) * 256 + Math.round(x * 4)];
   function place() {
     const list = sim.water.springs;
-    if (key(list) !== known) {
-      known = key(list); for (const h of hoses) { scene.remove(h.tube, h.nozzle); h.tube.geometry.dispose(); h.nozzle.traverse(o => o.geometry?.dispose()); }
-      hoses = list.map(spring => { const tube = new THREE.Mesh(new THREE.BufferGeometry(), GREEN); tube.renderOrder = 2; tube.castShadow = tube.receiveShadow = true; tube.frustumCulled = false; const h = { spring, tube, nozzle: nozzle(), mark: null }; scene.add(tube, h.nozzle); return h; });
+    if (list.length !== hoses.length || stale) {
+      stale = false; for (const h of hoses) { scene.remove(h.tube, h.nozzle); h.tube.geometry.dispose(); h.nozzle.traverse(o => o.geometry?.dispose()); }
+      hoses = list.map(spring => { const tube = new THREE.Mesh(new THREE.BufferGeometry(), GREEN); tube.renderOrder = 2; tube.castShadow = tube.receiveShadow = true; tube.frustumCulled = false; const h = { spring: { ...spring }, tube, nozzle: nozzle(), mark: null }; scene.add(tube, h.nozzle); return h; });
       count = 0;
     }
-    if (count++ % 20 === 0) for (const h of hoses) lay(h);
+    const due = count++ % 20 === 0;
+    hoses.forEach((h, i) => { const p = list[i], moved = h.spring.x !== p.x || h.spring.z !== p.z; h.spring = { ...p }; if (moved) h.mark = null; if (due || moved) lay(h); });
   }
   // Water leaving each running hose, as in createHand().
   function jets() {
-    return hoses.filter((h, i) => sim.water.springs[i]?.left > 0).map(({ end, way: w }) => ({ x: end.x + w.x * 1.2, y: end.y + 0.1, z: end.z + w.z * 1.2, vx: w.x * 2.6, vy: 1, vz: w.z * 2.6, wide: 0.12, rate: 110 }));
+    return hoses.filter((h, i) => sim.water.springs[i]?.left > 0 && !sim.water.springs[i].off).map(({ end, way: w }) => ({ x: end.x + w.x * 1.2, y: end.y + 0.1, z: end.z + w.z * 1.2, vx: w.x * 2.6, vy: 1, vz: w.z * 2.6, wide: 0.12, rate: 110 }));
   }
-  return { place, jets, forget() { known = null; } }; // forget: the lawn has changed
+  // Where the hose of a spring ends, once it has been drawn.
+  const end = ({ x, z }) => hoses.find(h => h.spring.x === x && h.spring.z === z)?.end;
+  return { place, jets, end, forget() { stale = true; } }; // forget: the lawn has changed
 }

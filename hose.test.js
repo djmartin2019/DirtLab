@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { hosePath, HOSE } from './hose.js';
+import { hosePath, hoseStart, HOSE } from './hose.js';
 import { SCENARIOS } from './scenarios.js';
 import { N, C } from './sim.js';
 
@@ -27,4 +27,12 @@ test('hose: it settles into a hole dug under it', () => {
   const s = SCENARIOS.find(m => m.id === 'ravine').build(), [spring] = s.water.springs, mid = hosePath(s, spring)[20];
   for (let i = 0; i < 20; i++) s.dig(mid.x, mid.z, 3, 0.05);
   const now = hosePath(s, spring); assert.ok(now[20].y < mid.y - 0.3, `${mid.y} to ${now[20].y}`); lies(s, now, 'dug');
+});
+test('hose: dragged across the map it stays plugged in where it was, and never leaves the map', () => {
+  const s = SCENARIOS[0].build(), [spring] = s.water.springs, start = hoseStart(spring);
+  for (let x = 48; x > 2; x -= 1.25) {
+    s.water.move(spring, x, 26 + x % 7); const path = hosePath(s, spring), a = path[0], b = path[path.length - 1];
+    assert.ok(Math.hypot(a.x - start.x, a.z - start.z) < 0.01, `jumped at x ${x}`); lies(s, path, 'dragged'); assert.ok(Math.hypot(b.x - spring.x, b.z - spring.z) < 4);
+  }
+  s.water.move(spring, start.x - 1, start.z); for (const p of hosePath(s, spring)) assert.ok(Number.isFinite(p.x + p.y + p.z) && p.x >= 0 && p.x <= W);
 });

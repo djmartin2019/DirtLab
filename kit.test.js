@@ -17,7 +17,7 @@ const load = (s, x, z, v) => { while (s.bucket < v) s.dig(56, 56, 4, 0.2); s.buc
 const dir = turn => [[1, 0], [0, 1], [-1, 0], [0, -1]][turn];
 
 test('kit: every piece has a name and a hint, and goes down on flat ground at every turn', () => {
-  assert.deepStrictEqual(Object.keys(KIT), ['ramp', 'bridge', 'belt', 'silo']);
+  assert.deepStrictEqual(Object.keys(KIT), ['ramp', 'bridge', 'belt', 'silo', 'hose', 'drain']);
   for (const id in KIT) for (let turn = 0; turn < 4; turn++) {
     assert.ok(KIT[id].name && KIT[id].hint);
     const s = flat(); put(s, id, 32, 32, turn); assert.ok(s.structures.length); run(s, 1);

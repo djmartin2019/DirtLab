@@ -3,7 +3,7 @@
 // To add a map, add an entry here: the picker and the tests find it on their own.
 import { Sim, N, C } from './sim.js';
 import { FEEL } from './feel.js';
-import { deck, post, belt, silo, onGrate } from './structures.js';
+import { deck, post, belt, silo, hose, onGrate } from './structures.js';
 
 const clamp01 = t => Math.min(1, Math.max(0, t));
 const ease = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
@@ -35,7 +35,7 @@ function build(shape, springs = [], structures = [], { gems = [], standing = fal
     s.turf[k] = bare || loose > 0 ? 0 : 1;
   }
   s.install(structures);
-  s.water.springs = springs.map(p => ({ ...p }));
+  s.water.springs.push(...springs.map(p => ({ ...p }))); // besides any hoses among the structures
   return s.open();
 }
 
@@ -187,14 +187,14 @@ function sandbox() {
     const hole = Math.hypot(x - 45, z - 25);
     h -= 1.7 * ease((7 - hole) / 3.5);
     return { h, rock: 0.5, loose: cone(x, z, 32, 29, 2.4) + cone(x, z, 53.5, 19, 1.3), bare: hole < 5.5 };
-  });
+  }, [], [{ ...hose(48, 26.5, FEEL.hose.wide, true), group: 1 }]); // left by the hole, turned off. A group, so that it can be taken away
 }
 
 const NEAR = Math.PI / 2; // heading toward the viewer. -NEAR faces away
 // Where each machine starts: start is the dozer, digger the excavator and truck the dump truck. Every map is somewhere in the same park:
 // box: it is the sandbox, see BOX. lot: it is a dirt lot in the lawn. lawn: how high that is. turn: radians the park is turned round it, so each looks out on something else.
 export const SCENARIOS = [
-  { id: 'sandbox', name: 'Sandbox', hint: 'It is summer and the sandbox is all yours. Dig something.', start: { x: 21, z: 34, heading: 0 }, digger: { x: 41, z: 37, heading: -NEAR }, truck: { x: 48, z: 38, heading: NEAR / 2 }, view: { y: 4, z: 30, dist: 78 }, box: BOX, build: sandbox },
+  { id: 'sandbox', name: 'Sandbox', hint: 'It is summer and the sandbox is all yours. Somebody left the hose by the hole.', start: { x: 21, z: 34, heading: 0 }, digger: { x: 41, z: 37, heading: -NEAR }, truck: { x: 48, z: 38, heading: NEAR / 2 }, view: { y: 4, z: 30, dist: 78 }, box: BOX, build: sandbox },
   { id: 'yard', name: 'Pond and pit', hint: 'Dig through the bank between the pond and the ditch.', start: FEEL.dozer.start, digger: { x: 16, z: 40, heading: 0 }, truck: { x: 9, z: 42, heading: NEAR }, lot: { lawn: 4, turn: 0.7 }, build: yard },
   { id: 'hillside', name: 'Hillside', hint: 'Drive up the track, then cut a new bench of your own into the slope.', start: { x: 26, z: 55, heading: Math.PI }, digger: { x: 31, z: 51, heading: Math.PI }, truck: { x: 37, z: 54, heading: -NEAR }, lot: { lawn: 3, turn: -0.25 }, build: hillside },
   { id: 'ravine', name: 'Ravine', hint: 'Ford the stream, fill the narrow neck to cross it, or block it and see where the water goes.', start: { x: 16, z: 34, heading: 0 }, digger: { x: 13, z: 40, heading: 0 }, truck: { x: 7, z: 36, heading: NEAR }, lot: { lawn: 5, turn: -0.9 }, build: ravine },

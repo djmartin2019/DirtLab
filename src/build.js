@@ -7,6 +7,7 @@ const PATIENCE = 20; // frames before it looks again at a spot, because the grou
 
 export class Build extends Tool {
   static bar = 'kit';
+  static taps = false;
   constructor(input) {
     super(input);
     this.piece = 'ramp';
@@ -20,7 +21,8 @@ export class Build extends Tool {
   chosen() { this.choose(this.piece); }
   hint() {
     if (this.piece === 'remove') return 'Click a piece you placed to take it away. The map keeps its own.';
-    return KIT[this.piece].hint + (matchMedia('(hover:none)').matches ? ' Drag to aim, let go to place.' : ' E turns it.');
+    const { hint, round } = KIT[this.piece];
+    return hint + (matchMedia('(hover:none)').matches ? ' Drag to aim, let go to place.' : round ? '' : ' E turns it.');
   }
   choose(id) {
     this.piece = id; this.shown = null;
