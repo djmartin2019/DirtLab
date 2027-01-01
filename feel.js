@@ -78,6 +78,19 @@ export const FEEL = {
     clearance: 1.5,    // metres the view passes above the ground when a pit wall is in the way
     follow: { dist: 24, pitch: 0.5, height: 1, move: 5, turn: 1.6 }, // behind the dozer. move, turn: how fast it catches up, per second
   },
+  // The photograph: a small world seen through a long lens. V turns it off.
+  photo: {
+    lens: 22,          // degrees, vertical. Smaller looks more like a miniature. The old look uses camera.halfFov
+    blur: 0.75,        // 0 is none
+    sharp: 12.5,       // metres in front of and behind the focus with no blur. More than the excavator's reach
+    most: 0.016,       // widest blur, as a share of the picture's height
+    atWork: 0.45,      // share of the blur kept when zoomed in to a machine
+    falloff: 4,        // how soon blur builds up past the sharp part
+    refocus: 4,        // how fast the focus catches up, per second
+    sun: { x: -0.8, y: 0.55, z: -0.4 }, // toward the sun: lower is later in the day
+    pixels: 1.5,       // most pixels drawn per point of the screen. Retina has 2, which costs more than it shows here
+    shadowMap: 4096,   // pixels across. Halve it if shadows cost too much
+  },
 };
 
 // Slider limits: [min, max, step]. Above 0.5 the slump rate overshoots and piles can oscillate.
@@ -93,4 +106,6 @@ export const RANGES = {
   capacity: [0.5, 6, 0.1],
   digRate: [1, 12, 0.5],
   swingRate: [0.5, 4, 0.1],
+  lens: [12, 48, 1],
+  blur: [0, 2, 0.05],
 };

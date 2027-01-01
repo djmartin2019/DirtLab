@@ -4,9 +4,10 @@
 // vertex finds its column from gl_VertexID, so the geometry itself never changes.
 import { N, C } from '../sim.js';
 
-const common = `precision highp float; precision highp int; precision highp sampler2D;
+const common = `precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 uniform mat4 projectionMatrix,viewMatrix; uniform vec3 cameraPosition;
 uniform sampler2D H,M,S; uniform int wall,water,bands; uniform vec3 cur;
+uniform int photo; uniform vec3 sun; uniform sampler2DShadow shadowMap; uniform mat4 shadowMatrix; // from photo.js
 const int N=${N}; const float C=${C};
 `;
 
@@ -32,7 +33,16 @@ void main(){
   top=h.b; seam=texelFetch(S,q,0).r; gl_Position=projectionMatrix*viewMatrix*vec4(p,1);
 }`;
 
-export const landFragment = common + `
+// Only its shape, for the sun's shadow map.
+export const landShadowVertex = common + `
+void main(){ivec2 q=ivec2(gl_VertexID%N,gl_VertexID/N);gl_Position=projectionMatrix*viewMatrix*vec4(float(q.x)*C,texelFetch(H,q,0).r,float(q.y)*C,1);}`;
+export const landShadowFragment = `precision highp float; out vec4 o; void main(){o=vec4(1);}`;
+
+// The photograph blurs and grades in linear light. These shaders pick their colours as they look on screen.
+const develop = `vec3 develop(vec3 c){return photo==1?pow(max(c,0.),vec3(2.2)):c;}
+`;
+
+export const landFragment = common + develop + `
 in vec3 p; in vec4 mat; in float depth,shade,top,seam; in vec3 nrm; out vec4 o;
 float hash(vec2 v){v=fract(v*vec2(123.34,345.45));v+=dot(v,v+34.3);return fract(v.x*v.y);}
 float noise(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -43,9 +53,15 @@ vec3 layers(){
   vec3 c=d<0.?vec3(.55,.30,.16): d<3.5?vec3(.66,.27,.16): d<6.?vec3(.80,.66,.45): d<9.5?vec3(.52,.36,.40): vec3(.30,.27,.27);
   return c*(.88+.12*sin(p.y*9.+wob*3.)+.12*wob);
 }
+float sunlit(vec3 n){ // share of the sun that gets here, softened at the edge
+  vec3 s=(shadowMatrix*vec4(p+n*.09,1)).xyz; float t=1.2/float(textureSize(shadowMap,0).x), l=0.;
+  for(int i=0;i<4;i++) l+=texture(shadowMap,vec3(s.xy+(vec2(i%2,i/2)-.5)*t*1.6,s.z-.0006)); // each is already a blend of four
+  return l/4.;
+}
 void main(){
-  vec3 sun=normalize(vec3(-.8,.75,-.4)), n=normalize(nrm);
+  vec3 n=normalize(nrm);
   vec3 turf=vec3(.40,.56,.20), packed=vec3(.55,.30,.16), loose=vec3(.74,.48,.27), rock=vec3(.47,.47,.50);
+  if(photo==1){ turf=vec3(.40,.46,.27); packed=vec3(.45,.33,.25); loose=vec3(.64,.52,.39); rock=vec3(.50,.49,.47); }
   if(water==1){
     if(wall==0&&depth<.004) discard;
     vec3 v=normalize(cameraPosition-p); float f=pow(1.-max(dot(n,v),0.),4.);
@@ -53,28 +69,86 @@ void main(){
     vec3 c=mix(vec3(.24,.60,.66),vec3(.04,.27,.42),clamp(depth*.55,0.,1.));
     c=mix(c,vec3(.80,.92,.97),f*.7); c+=pow(max(dot(reflect(-sun,n),v),0.),90.)*.8;
     if(wall==1) c*=.85;
-    a*=smoothstep(0.,.03,depth); o=vec4(c*a,a); return;
+    a*=smoothstep(0.,.03,depth); o=vec4(develop(c)*a,a); return;
   }
   vec3 c; float g=noise(p.xz*5.)*.6+noise(p.xz*17.)*.4;
   if(wall==1){ // cutaway: strata from the layer heights
-    if(bands==1){ o=vec4(pow(layers()*.85,vec3(.95)),1); return; }
+    if(bands==1){ o=vec4(develop(pow(layers()*.85,vec3(.95))),1); return; }
     float rockTop=top, bed=noise(vec2((p.x+p.z)*.8,p.y*5.));
     c=p.y<rockTop?rock*(.62+.25*bed):packed*(.62+.3*bed+.12*sin(p.y*7.+bed*2.));
-    o=vec4(pow(c,vec3(.95)),1); return;
+    o=vec4(develop(pow(c,vec3(.95))),1); return;
   }
   float bare=max(0.,1.-mat.r-mat.g-mat.b-mat.a);
   c=(turf*(.82+.36*g)*mat.r+packed*(.82+.36*g)*mat.g+loose*(.78+.44*g)*mat.b+rock*(.8+.4*g)*bare+(bands==1?layers()*(.82+.36*g):packed)*mat.a)/max(.001,mat.r+mat.g+mat.b+mat.a+bare);
   if(bands==1){ // a cut wall is one tall triangle from rim to floor: colour it by height, not by what is at its ends
     float flatness=abs(normalize(cross(dFdx(p),dFdy(p))).y); c=mix(layers()*(.82+.36*g),c,smoothstep(.4,.65,flatness)); }
-  float lit=max(dot(n,sun),0.)*(1.-smoothstep(.02,.35,shade));
-  c*=vec3(.42,.48,.58)*(.65+.35*n.y)+vec3(1.12,1.02,.84)*lit*.95;
+  float lit=max(dot(n,sun),0.);
+  if(photo==1) c*=vec3(.46,.50,.58)*(.6+.4*n.y)+vec3(1.16,1.0,.78)*lit*sunlit(n);
+  else c*=vec3(.42,.48,.58)*(.65+.35*n.y)+vec3(1.12,1.02,.84)*lit*(1.-smoothstep(.02,.35,shade))*.95;
   c=mix(c,c*vec3(.55,.6,.62),smoothstep(.0,.05,depth));
   if(cur.z>0.){float d=abs(distance(p.xz,cur.xy)-cur.z); c=mix(vec3(1),c,smoothstep(.05,.13,d));}
-  o=vec4(pow(c,vec3(.88)),1);
+  o=vec4(develop(pow(c,vec3(.88))),1);
 }`;
 
 export const soilVertex = common + `
 in vec3 position; uniform float px; void main(){gl_Position=projectionMatrix*viewMatrix*vec4(position,1);gl_PointSize=px/gl_Position.w;}`;
 
-export const soilFragment = common + `
-out vec4 o; void main(){vec2 d=gl_PointCoord-.5; if(dot(d,d)>.25)discard; o=vec4(vec3(.72,.46,.26)*(1.1-gl_PointCoord.y*.5),1);}`;
+export const soilFragment = common + develop + `
+out vec4 o; void main(){vec2 d=gl_PointCoord-.5; if(dot(d,d)>.25)discard; o=vec4(develop((photo==1?vec3(.67,.52,.36):vec3(.72,.46,.26))*(1.1-gl_PointCoord.y*.5)),1);}`;
+
+
+// ---------- the photograph. See photo.js.
+export const screenVertex = `precision highp float; in vec3 position; out vec2 uv; void main(){uv=position.xy*.5+.5;gl_Position=vec4(position,1);}`;
+
+const darkroom = `precision highp float; precision highp sampler2D;
+in vec2 uv; out vec4 o;
+uniform sampler2D scene,depth; uniform vec2 planes,size; uniform mat4 unproject; uniform vec3 eye;
+uniform float focus,dist,most,sharp,falloff;
+float hash(vec2 v){v=fract(v*vec2(123.34,345.45));v+=dot(v,v+34.3);return fract(v.x*v.y);}
+float noise(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// How far this point spreads, as a share of the height: blurAt() in lens.js. Below zero in front of the focus.
+float spread(vec2 at){
+  float z=planes.x*planes.y/(planes.y-(planes.y-planes.x)*texture(depth,at).r), d=z-focus;
+  return sign(d)*most*(1.-exp(-max(0.,abs(d)-sharp)/dist*falloff));
+}
+// A stand-in for the park: a lawn, a line of trees and a pale sky, all far out of focus.
+vec3 park(){
+  vec4 q=unproject*vec4(uv*2.-1.,1,1); vec3 d=normalize(q.xyz/q.w-eye);
+  float t=(eye.y+1.2)/max(-d.y,.001); vec2 g=eye.xz+d.xz*min(t,2000.);
+  vec3 lawn=mix(vec3(.10,.14,.045),vec3(.17,.20,.07),noise(g*.03)*.6+noise(g*.09)*.4);
+  float a=atan(d.x,d.z);
+  vec3 trees=mix(vec3(.05,.08,.03),vec3(.16,.19,.08),noise(vec2(a*14.,d.y*26.))), sky=mix(vec3(.86,.78,.62),vec3(.42,.58,.74),smoothstep(.05,.6,d.y));
+  vec3 up=mix(trees,sky,smoothstep(.08,.2,d.y+.06*noise(vec2(a*9.,3.))));
+  return mix(lawn,up,smoothstep(-.05,.03,d.y));
+}
+vec3 seen(vec2 at){vec4 c=texture(scene,at);return c.a<.999?c.rgb+park()*(1.-c.a):c.rgb;}
+`;
+
+export const softenFragment = darkroom + `void main(){o=vec4(min(seen(uv),vec3(8)),spread(uv));}`;
+
+// Each point gathers the neighbours whose blur reaches it. Things behind may not spill over something sharper in front.
+export const gatherFragment = darkroom + `uniform sampler2D small;
+void main(){
+  vec4 here=texture(small,uv); vec3 sum=here.rgb; float n=1.,front=0.; const int TAPS=40;
+  float px=1./(size.y*.5);
+  for(int i=1;i<=TAPS;i++){
+    float r=sqrt(float(i)/float(TAPS))*most, a=float(i)*2.39996323;
+    vec4 s=texture(small,uv+vec2(cos(a)*size.y/size.x,sin(a))*r);
+    float reach=abs(s.a); if(s.a>here.a) reach=min(reach,abs(here.a)*2.);
+    float w=smoothstep(r-px,r+px,reach);
+    sum+=mix(sum/n,s.rgb,w); n+=1.; front+=s.a<0.?w:0.;
+  }
+  o=vec4(sum/n,front/float(TAPS));
+}`;
+
+export const printFragment = darkroom + `uniform sampler2D soft;
+void main(){
+  vec3 c=seen(uv);
+  if(most>0.){ vec4 b=texture(soft,uv); c=mix(c,b.rgb,max(smoothstep(.5,2.,abs(spread(uv))*size.y),min(1.,b.a*2.))); }
+  c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,1.08)*vec3(1.04,1.,.95);
+  c=max(c,0.); c=mix(c,1.-exp(-(c-.6)/.4)*.4,step(.6,c));       // bright paint rolls off instead of clipping
+  c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));
+  c=mix(c,c*c*(3.-2.*c),.22);                                  // a little more contrast
+  vec2 v=uv-.5; c*=1.-.32*smoothstep(.15,.6,dot(v,v)*1.1);
+  o=vec4(c+(hash(gl_FragCoord.xy)-.5)/255.,1);
+}`;

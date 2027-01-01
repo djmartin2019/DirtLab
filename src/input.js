@@ -37,6 +37,7 @@ export class Input {
       t: () => this.flip(),
       g: () => { if (sim.silos.length) this.gate(); },
       c: () => this.rig.overview(this.map),
+      v: () => { const { photo } = view; photo.on = !photo.on; document.body.classList.toggle('plain', !photo.on); say(photo.on ? 'Photo look.' : 'Plain look.'); },
     };
     ['dig', 'dump', 'water', 'look', 'build', 'arm'].forEach((id, i) => { this.keys[i + 1] = () => { if (!$('t-' + id).hidden) this.choose(id); }; });
     this.wirePage();
@@ -145,6 +146,8 @@ export class Input {
 
   // ---------- called by the loop
   get driving() { const axis = (plus, minus) => this.held.has(plus) - this.held.has(minus); return { drive: axis('KeyW', 'KeyS'), turn: axis('KeyA', 'KeyD'), lift: axis('KeyR', 'KeyF') }; }
+  // What the camera focuses on: the ground under the tool, or else the machine. While driving, a mouse left lying somewhere does not pull focus.
+  get subject() { return (!this.rig.following || this.pointer.held) && this.tool.cursor || this.machine.pose(); }
   // Once per frame.
   steerCamera(seconds) { const { drive, turn } = this.driving; this.rig.steer(this.machine, drive || turn, !this.pointer.steering, seconds); }
   // Once per simulation tick, before the sim's own. The machine nobody is in just stands there.

@@ -21,6 +21,7 @@ h1{margin:0;font:700 34px/1.05 "Barlow Condensed",sans-serif}
 #keys{margin:6px 0 0;font-size:14px;max-width:34ch}
 @media (hover:none){#keys{display:none}}
 h1,#hint,#keys{text-shadow:0 0 3px #d3ebf5,0 0 8px #d3ebf5,0 0 14px #d3ebf5}
+body:not(.plain) :is(h1,#hint,#keys){color:#fff6e0;text-shadow:0 1px 2px #1c2110,0 0 8px #1c2110b0}
 #hint{margin:4px 0 0;max-width:34ch;line-height:1.3}
 #panel{background:#ffc414;padding:10px 16px max(12px,env(safe-area-inset-bottom));display:grid;gap:10px}
 #panel>div{display:flex;gap:8px;align-items:center;width:100%;max-width:760px;margin:auto}
@@ -48,7 +49,7 @@ main .lil-gui input{height:var(--widget-height)}
 <body>
 <main>
   <canvas id="view" aria-label="3D block of land you can dig, dump soil on and pour water over"></canvas>
-  <header><h1>Dirt lab</h1><div id="picks"><select id="map" aria-label="Map"></select><select id="machine" aria-label="Machine"></select><select id="blade-type" aria-label="Dozer blade"></select></div><p id="hint"></p><p id="keys"><b>W A S D</b> drive, <b>X</b> change machine, <b>T</b> flip upright, <b>C</b> overview, <b>G</b> silo gate<br><span id="help"></span></p></header>
+  <header><h1>Dirt lab</h1><div id="picks"><select id="map" aria-label="Map"></select><select id="machine" aria-label="Machine"></select><select id="blade-type" aria-label="Dozer blade"></select></div><p id="hint"></p><p id="keys"><b>W A S D</b> drive, <b>X</b> change machine, <b>T</b> flip upright, <b>C</b> overview, <b>G</b> silo gate, <b>V</b> photo look<br><span id="help"></span></p></header>
 </main>
 <section id="panel" aria-label="Controls">
   <div id="ledger">

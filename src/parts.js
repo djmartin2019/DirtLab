@@ -4,7 +4,7 @@ import * as THREE from 'three';
 export const YELLOW = 0xffc414, DARK = 0x2b2b2d, STEEL = 0x55565a, GLASS = 0x20343f, SOIL = 0xc9905c;
 
 export const part = (parent, geometry, color) => {
-  const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color })); m.renderOrder = 2; parent.add(m); return m;
+  const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color })); m.renderOrder = 2; m.castShadow = m.receiveShadow = true; parent.add(m); return m;
 };
 export const box = (parent, color, [x, y, z], [w, h, d]) => part(parent, new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 

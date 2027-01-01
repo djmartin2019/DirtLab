@@ -59,6 +59,7 @@ Pick a tool from the bar and use the mouse, or climb into a machine and drive.
 | `X` | Switch between bulldozer and excavator |
 | `T` | Flip back onto the tracks |
 | `C` | Overview camera |
+| `V` | Switch between the photo look and the plain one |
 | `G` | Open or shut the silo |
 | `Ctrl`/`Cmd` + `Z` | Undo |
 

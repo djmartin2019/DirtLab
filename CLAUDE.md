@@ -26,6 +26,7 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
 - `structures.js`: decks, posts, conveyor belts and silos as plain data, and the geometry to stand on them. A map lists its own. Each one is a separate piece, so that players can place them later.
 - `kit.js`: the pieces players can place, and the rules for where they fit and what they snap to. `plan()` returns the parts, `sim.build()` adds them under one group number and `sim.demolish()` takes that group away. Pieces that came with the map have no group and stay.
 - `camera.js`: where the camera may look from: over pit walls, and never from underground. No DOM.
+- `lens.js`: how far back a longer lens stands, and how blurred each depth is. No DOM. The blur shader repeats `blurAt()`.
 - `feel.js`: every feel value and slider range. Plain data.
 - `src/`: the page. It reads simulation state and changes it only through methods (`dig`, `dump`, `water.pour`, `build`, `setTune`, `save`, `load`). It never writes to the arrays.
   - `main.js`: starts everything and runs the loop.
@@ -33,15 +34,27 @@ Never fix a failing reconciliation by loosening the tolerance or by adjusting th
   - `tools.js` and `build.js`: a class for each tool in the bar.
   - `drivers.js`: a class for being in each machine: its keys, buttons, hints and sliders. Nothing else on the page should ask which machine it is.
   - `pointer.js` (mouse and touch), `rig.js` (camera behaviour), `history.js` (undo), `keeper.js` (when to save, and what counts as a good save) with `store.js` (IndexedDB), `hud.js` (the ledger and messages), `panel.js` (tuning sliders).
-  - Drawing: `view.js`, `shaders.js`, `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `structures.js`, `gems.js`.
+  - Drawing: `view.js`, `shaders.js`, `photo.js` (light, shadows, blur and colour of the photo look), `dozer.js` and `excavator.js` for the machine models, `parts.js` for what they share, `structures.js`, `gems.js`.
   - To add a machine: a class that extends `TrackedMachine`, a driver, a model in `MODELS` in `view.js`, a starting place in each map, a readout in `index.html`, and an entry in `machines` in `main.js`. If it holds soil, that goes in `soil()`.
 - `index.html`: markup and CSS only.
-- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`: headless tests. Run with `node --test`.
+- `sim.test.js`, `dozer.test.js`, `scenarios.test.js`, `blades.test.js`, `structures.test.js`, `conveyor.test.js`, `kit.test.js`, `bigdig.test.js`, `excavator.test.js`, `history.test.js`, `keeper.test.js`, `lens.test.js`: headless tests. Run with `node --test`.
 - `reference/`: the original page and physics, frozen. A test checks that default settings still match it exactly. When physics changes on purpose, retire that test in the same change.
 
 Run the page with `npm run dev`.
 
 If a feature can't be tested without a browser, its logic is probably in the wrong file.
+
+## Art
+
+Toy bodies, real work. The game is a summer afternoon at the park in the late 1990s, and the machines are toys doing real work. They never turn into real ones.
+
+- If it could not be found at a park or built from toys, it does not go in. Simple shapes, believable materials and light. Strong colour belongs to toys, and the land stays muted.
+- The Sandbox will be one new map. The others are dirt lots in the same park and keep their grass and dirt.
+- No children and no workers for now. No real brand names, logos or copied models.
+- V switches between the photo look and the plain one. The photo look is a long lens, blur by depth, and one low sun whose shadow map covers land, machines and structures. The plain look keeps its old lens and shadows.
+- `cam.dist` is the zoom in the plain lens's terms. `view.look()` moves the camera back to suit the lens, so changing lens never changes how big things look.
+- Nothing within `FEEL.photo.sharp` of the focus is blurred. Keep that longer than the excavator's reach.
+- The land's shaders pick colours as they look on screen, and `develop()` turns them into linear light for the photo look.
 
 ## Model
 
@@ -93,4 +106,4 @@ If a feature can't be tested without a browser, its logic is probably in the wro
 
 ## Not building yet
 
-Multiplayer, an economy, menus beyond the map picker, saves to a server, tunnels, GPU simulation, realistic art.
+Multiplayer, an economy, menus beyond the map picker, saves to a server, tunnels, GPU simulation.

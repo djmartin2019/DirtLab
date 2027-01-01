@@ -27,13 +27,13 @@ async function start() {
   function loop(now) {
     const seconds = Math.min((now - then) / 1000, 0.1); then = now;
     debt = Math.min(debt + seconds, DT * 3);
-    input.steerCamera(seconds); view.look(seconds, input.rig.following);
+    input.steerCamera(seconds); view.look(seconds, input.rig.following, input.subject);
     while (debt >= DT) { input.tick(now); sim.step(); debt -= DT; }
     const { tool } = input;
     view.draw(tool.cursor, tool.radius, tool.planned());
     if (frame++ % 6 === 0) { hud.update(); input.keeper.tick(now); }
     requestAnimationFrame(loop);
   }
-  window.lab = { sim, dozer, excavator, cam: view.cam, keeper: input.keeper }; // for poking at from the console
+  window.lab = { sim, dozer, excavator, cam: view.cam, view, input, keeper: input.keeper }; // for poking at from the console
   requestAnimationFrame(loop);
 }
